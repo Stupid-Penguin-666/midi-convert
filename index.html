@@ -2,32 +2,56 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>MIDI to Genshin AHK Generator</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Genshin MIDI to AHK v2 Converter</title>
     <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css">
     <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
     <style>
-        body { font-family: sans-serif; max-width: 800px; margin: 20px auto; padding: 0 20px; }
-        .box { border: 1px solid #ccc; padding: 20px; border-radius: 8px; background: #f9f9f9; }
-        label, select, input { margin-bottom: 15px; display: block; width: 100%; }
-        button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 700px; margin: 30px auto; padding: 0 20px; background-color: #f4f6f9; color: #333; }
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h2 { margin-top: 0; color: #1a252f; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .form-group { margin-bottom: 18px; }
+        label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
+        input[type="file"], select, input[type="number"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        .time-range { display: flex; gap: 15px; }
+        .time-range .form-group { flex: 1; }
+        button { width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: #218838; }
+        #status { margin-top: 15px; font-weight: bold; font-size: 14px; text-align: center; }
     </style>
 </head>
 <body>
-    <h2>Genshin Impact MIDI to AHK v2 Converter</h2>
-    <div class="box">
-        <label>Chọn file MIDI (.mid):
-            <input type="file" id="midi-input" accept=".mid">
-        </label>
+
+    <div class="card">
+        <h2>Genshin MIDI to AHK v2 Converter</h2>
         
-        <label>Chọn nhạc cụ:
+        <div class="form-group">
+            <label for="midi-input">Chọn file MIDI (.mid):</label>
+            <input type="file" id="midi-input" accept=".mid">
+        </div>
+
+        <div class="form-group">
+            <label for="inst-select">Chọn nhạc cụ:</label>
             <select id="inst-select">
-                <option value="lyre">Piano / Lyre (C Major)</option>
-                <option value="sumeru">Đàn Sumeru (C Dorian)</option>
-                <option value="guitar">Guitar Skirk (2 Octaves)</option>
+                <option value="lyre">Piano / Lyre (C Major, C4-B6)</option>
+                <option value="sumeru">Đàn Sumeru (C Dorian, C4-Bb6)</option>
+                <option value="guitar">Guitar Skirk (C Major, C4-B5 - 2 Octaves)</option>
             </select>
-        </label>
+        </div>
+
+        <div class="time-range">
+            <div class="form-group">
+                <label for="start-time">Bắt đầu từ (giây):</label>
+                <input type="number" id="start-time" placeholder="Mặc định: 0" step="any">
+            </div>
+            <div class="form-group">
+                <label for="end-time">Kết thúc tại (giây):</label>
+                <input type="number" id="end-time" placeholder="Mặc định: Hết bài" step="any">
+            </div>
+        </div>
 
         <button id="convert-btn">Chuyển đổi & Tải AHK</button>
+        <div id="status"></div>
     </div>
 
     <script type="py">
@@ -71,150 +95,193 @@ INSTRUMENTS = {
 }
 
 async def process_file(event):
+    status_div = document.getElementById("status")
+    status_div.style.color = "black"
+    status_div.innerText = "Đang xử lý MIDI..."
+
     file_input = document.getElementById("midi-input")
     if not file_input.files.length:
+        status_div.style.color = "red"
+        status_div.innerText = "Vui lòng chọn file MIDI trước!"
         return
         
     file = file_input.files.item(0)
     array_buffer = await file.arrayBuffer()
     data = bytes(Uint8Array.new(array_buffer))
 
-    # Parse MIDI
-    header_len = struct.unpack('>I', data[4:8])[0]
-    format_type, num_tracks, division = struct.unpack('>HHH', data[8:8+header_len])
+    try:
+        header_len = struct.unpack('>I', data[4:8])[0]
+        format_type, num_tracks, division = struct.unpack('>HHH', data[8:8+header_len])
 
-    idx = 8 + header_len
-    events, tempos = [], []
+        idx = 8 + header_len
+        events, tempos = [], []
 
-    for _ in range(num_tracks):
-        if idx >= len(data) or data[idx:idx+4] != b'MTrk': break
-        trk_len = struct.unpack('>I', data[idx+4:idx+8])[0]
-        trk_data = data[idx+8:idx+8+trk_len]
-        idx += 8 + trk_len
-        t_idx, curr_tick, running_status = 0, 0, 0
-        while t_idx < len(trk_data):
-            delta = 0
-            while True:
-                b = trk_data[t_idx]
-                t_idx += 1
-                delta = (delta << 7) | (b & 0x7F)
-                if not (b & 0x80): break
-            curr_tick += delta
-            status = trk_data[t_idx]
-            if status >= 0x80:
-                running_status = status
-                t_idx += 1
-            else: status = running_status
-            cmd = status & 0xF0
-            if cmd in (0x80, 0x90):
-                p, v = trk_data[t_idx], trk_data[t_idx+1]
-                t_idx += 2
-                if cmd == 0x90 and v > 0: events.append((curr_tick, p))
-            elif cmd in (0xA0, 0xB0, 0xE0): t_idx += 2
-            elif cmd in (0xC0, 0xD0): t_idx += 1
-            elif status == 0xFF:
-                meta_type = trk_data[t_idx]
-                t_idx += 1
-                length = 0
+        for _ in range(num_tracks):
+            if idx >= len(data) or data[idx:idx+4] != b'MTrk': break
+            trk_len = struct.unpack('>I', data[idx+4:idx+8])[0]
+            trk_data = data[idx+8:idx+8+trk_len]
+            idx += 8 + trk_len
+            t_idx, curr_tick, running_status = 0, 0, 0
+            while t_idx < len(trk_data):
+                delta = 0
                 while True:
                     b = trk_data[t_idx]
                     t_idx += 1
-                    length = (length << 7) | (b & 0x7F)
+                    delta = (delta << 7) | (b & 0x7F)
                     if not (b & 0x80): break
-                if meta_type == 0x51 and length == 3:
-                    us_per_beat = struct.unpack('>I', b'\x00' + trk_data[t_idx:t_idx+3])[0]
-                    tempos.append((curr_tick, us_per_beat))
-                t_idx += length
+                curr_tick += delta
+                status = trk_data[t_idx]
+                if status >= 0x80:
+                    running_status = status
+                    t_idx += 1
+                else: status = running_status
+                cmd = status & 0xF0
+                if cmd in (0x80, 0x90):
+                    p, v = trk_data[t_idx], trk_data[t_idx+1]
+                    t_idx += 2
+                    if cmd == 0x90 and v > 0: events.append((curr_tick, p))
+                elif cmd in (0xA0, 0xB0, 0xE0): t_idx += 2
+                elif cmd in (0xC0, 0xD0): t_idx += 1
+                elif status == 0xFF:
+                    meta_type = trk_data[t_idx]
+                    t_idx += 1
+                    length = 0
+                    while True:
+                        b = trk_data[t_idx]
+                        t_idx += 1
+                        length = (length << 7) | (b & 0x7F)
+                        if not (b & 0x80): break
+                    if meta_type == 0x51 and length == 3:
+                        us_per_beat = struct.unpack('>I', b'\x00' + trk_data[t_idx:t_idx+3])[0]
+                        tempos.append((curr_tick, us_per_beat))
+                    t_idx += length
 
-    tempos.sort(key=lambda x: x[0])
-    if not tempos or tempos[0][0] > 0: tempos.insert(0, (0, 500000))
+        tempos.sort(key=lambda x: x[0])
+        if not tempos or tempos[0][0] > 0: tempos.insert(0, (0, 500000))
 
-    def tick_to_ms(tick):
-        ms, last_t, last_us = 0.0, 0, tempos[0][1]
-        for t_tick, t_us in tempos:
-            if tick < t_tick: break
-            ms += (t_tick - last_t) * (last_us / division) / 1000.0
-            last_t, last_us = t_tick, t_us
-        ms += (tick - last_t) * (last_us / division) / 1000.0
-        return ms
+        def tick_to_ms(tick):
+            ms, last_t, last_us = 0.0, 0, tempos[0][1]
+            for t_tick, t_us in tempos:
+                if tick < t_tick: break
+                ms += (t_tick - last_t) * (last_us / division) / 1000.0
+                last_t, last_us = t_tick, t_us
+            ms += (tick - last_t) * (last_us / division) / 1000.0
+            return ms
 
-    raw_events = [(tick_to_ms(t), p) for t, p in events]
+        raw_events = [(tick_to_ms(t), p) for t, p in events]
 
-    inst_type = document.getElementById("inst-select").value
-    inst = INSTRUMENTS[inst_type]
+        # Lọc thời gian nếu có nhập
+        start_val = document.getElementById("start-time").value
+        end_val = document.getElementById("end-time").value
+        start_sec = float(start_val) if start_val else None
+        end_sec = float(end_val) if end_val else None
 
-    pitch_counts = [0] * 12
-    for _, p in raw_events: pitch_counts[p % 12] += 1
-    best_shift = max(range(12), key=lambda shift: sum(pitch_counts[(i + shift) % 12] * MAJOR_PROFILE[i] for i in range(12)))
-    detected_key_name = NOTE_NAMES[best_shift] + " Major"
-    transpose_offset = -best_shift if best_shift <= 6 else (12 - best_shift)
+        if start_sec is not None or end_sec is not None:
+            filtered = []
+            for ms, p in raw_events:
+                sec = ms / 1000.0
+                if start_sec is not None and sec < start_sec: continue
+                if end_sec is not None and sec > end_sec: continue
+                filtered.append((ms, p))
+            raw_events = filtered
 
-    bucket_map = {}
-    for ms, p in raw_events:
-        tb = round(ms / 15.0) * 15.0
-        if tb not in bucket_map or p > bucket_map[tb]: bucket_map[tb] = p
+        if not raw_events:
+            status_div.style.color = "red"
+            status_div.innerText = "Không tìm thấy nốt nhạc nào trong đoạn chọn!"
+            return
 
-    processed_notes = []
-    for ms, p in sorted(bucket_map.items()):
-        tp = p + transpose_offset
-        pc = tp % 12
-        diatonic = (inst['diatonic_high'] if tp >= 72 else inst['diatonic_low_mid']) if inst_type == 'sumeru' else inst['diatonic']
-        if pc not in diatonic:
-            closest_pc = min(diatonic, key=lambda x: min(abs(x - pc), 12 - abs(x - pc)))
-            tp = tp - pc + closest_pc
-        while tp < inst['min_note']: tp += 12
-        while tp > inst['max_note']: tp -= 12
-        if tp in inst['map']:
-            processed_notes.append((ms, inst['map'][tp], f"{NOTE_NAMES[tp%12]}{(tp//12)-1}"))
+        inst_type = document.getElementById("inst-select").value
+        inst = INSTRUMENTS[inst_type]
 
-    final_song_data = []
-    last_ms, last_key = -10000, None
-    for ms, key, note_name in processed_notes:
-        if key == last_key and (ms - last_ms) < 80: continue
-        if len(final_song_data) > 0:
-            prev_ms = final_song_data[-1][0]
-            delay = max(int(round(ms - prev_ms)), 10)
-            final_song_data[-1] = (final_song_data[-1][0], final_song_data[-1][1], final_song_data[-1][2], delay)
-        final_song_data.append((ms, key, note_name, 200))
-        last_ms, last_key = ms, key
+        pitch_counts = [0] * 12
+        for _, p in raw_events: pitch_counts[p % 12] += 1
+        best_shift = max(range(12), key=lambda shift: sum(pitch_counts[(i + shift) % 12] * MAJOR_PROFILE[i] for i in range(12)))
+        detected_key_name = NOTE_NAMES[best_shift] + " Major"
+        transpose_offset = -best_shift if best_shift <= 6 else (12 - best_shift)
 
-    songdata_lines = [f'        ["{k}", {d}],  ; {n}' for _, k, n, d in final_song_data]
-    song_data_str = "\n".join(songdata_lines)
+        bucket_map = {}
+        for ms, p in raw_events:
+            tb = round(ms / 15.0) * 15.0
+            if tb not in bucket_map or p > bucket_map[tb]: bucket_map[tb] = p
 
-    ahk_code = f"""; Nhạc cụ: {inst['name']} | Key: {detected_key_name} (Shift: {transpose_offset})
+        processed_notes = []
+        for ms, p in sorted(bucket_map.items()):
+            tp = p + transpose_offset
+            pc = tp % 12
+            diatonic = (inst['diatonic_high'] if tp >= 72 else inst['diatonic_low_mid']) if inst_type == 'sumeru' else inst['diatonic']
+            if pc not in diatonic:
+                closest_pc = min(diatonic, key=lambda x: min(abs(x - pc), 12 - abs(x - pc)))
+                tp = tp - pc + closest_pc
+            while tp < inst['min_note']: tp += 12
+            while tp > inst['max_note']: tp -= 12
+            if tp in inst['map']:
+                processed_notes.append((ms, inst['map'][tp], f"{NOTE_NAMES[tp%12]}{(tp//12)-1}"))
+
+        final_song_data = []
+        last_ms, last_key = -10000, None
+        for ms, key, note_name in processed_notes:
+            if key == last_key and (ms - last_ms) < 80: continue
+            if len(final_song_data) > 0:
+                prev_ms = final_song_data[-1][0]
+                delay = max(int(round(ms - prev_ms)), 10)
+                final_song_data[-1] = (final_song_data[-1][0], final_song_data[-1][1], final_song_data[-1][2], delay)
+            final_song_data.append((ms, key, note_name, 200))
+            last_ms, last_key = ms, key
+
+        songdata_lines = [f'        ["{k}", {d}],  ; {n}' for _, k, n, d in final_song_data]
+        song_data_str = "\n".join(songdata_lines)
+
+        # Template AHK v2 chuẩn 100% cú pháp
+        ahk_code = f"""; ===================================================
+; Nhạc cụ: {inst['name']}
+; Key gốc phát hiện: {detected_key_name}
+; Hệ số Transpose: {transpose_offset} bán âm
+; ===================================================
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+
 if !A_IsAdmin {{
     Run('*RunAs "' A_ScriptFullPath '"')
     ExitApp()
 }}
+
 global playing := false
+
 F1:: {{
     global playing
-    if (playing) return
+    if (playing)
+        return
     playing := true
     PlaySong()
-    if playing playing := false
+    if playing
+        playing := false
 }}
+
 F2:: {{
     global playing
     playing := false
 }}
+
 PlaySong() {{
     global playing
     SetKeyDelay(-1, 50)
+
     songData := [
 {song_data_str}
     ]
+
     Sleep(100)
     for note in songData {{
-        if !playing break
+        if !playing
+            break
         SendEvent(FormatKeys(note[1]))
         Sleep(note[2])
     }}
 }}
+
 FormatKeys(keyString) {{
-    if StrLen(keyString) == 1 return "{{" keyString "}}"
+    if StrLen(keyString) == 1
+        return "{{" keyString "}}"
     downs := "", ups := ""
     loop parse, keyString {{
         downs .= "{{" A_LoopField " down}}"
@@ -223,13 +290,18 @@ FormatKeys(keyString) {{
     return downs ups
 }}"""
 
-    # Tự động tải file về máy
-    blob = Blob.new([ahk_code], { "type": "text/plain" })
-    url = URL.createObjectURL(blob)
-    a = document.createElement("a")
-    a.href = url
-    a.download = f"Genshin_{inst_type}.ahk"
-    a.click()
+        blob = Blob.new([ahk_code], { "type": "text/plain" })
+        url = URL.createObjectURL(blob)
+        a = document.createElement("a")
+        a.href = url
+        a.download = f"{file.name.rsplit('.', 1)[0]}_{inst_type}.ahk"
+        a.click()
+
+        status_div.style.color = "green"
+        status_div.innerText = "Chuyển đổi thành công! Tệp đã được tải xuống."
+    except Exception as e:
+        status_div.style.color = "red"
+        status_div.innerText = f"Lỗi xử lý file: {str(e)}"
 
 from pyodide.ffi import create_proxy
 document.getElementById("convert-btn").addEventListener("click", create_proxy(process_file))
