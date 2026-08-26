@@ -3,239 +3,520 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Genshin MIDI to AHK v2 Converter</title>
+    <title>Genshin MIDI to AHK v2 Converter Pro</title>
     <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css">
     <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 700px; margin: 30px auto; padding: 0 20px; background-color: #f4f6f9; color: #333; }
-        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        h2 { margin-top: 0; color: #1a252f; border-bottom: 2px solid #eee; padding-bottom: 10px; }
-        .form-group { margin-bottom: 18px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 800px; margin: 20px auto; padding: 0 20px; background-color: #f4f6f9; color: #333; }
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h2, h3 { margin-top: 0; color: #1a252f; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .form-group { margin-bottom: 15px; }
         label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
         input[type="file"], select, input[type="number"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
-        .time-range { display: flex; gap: 15px; }
-        .time-range .form-group { flex: 1; }
-        button { width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; transition: background 0.2s; }
-        button:hover { background: #218838; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        button { padding: 10px 15px; background: #007bff; color: white; border: none; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #0056b3; }
+        button.success { background: #28a745; }
+        button.success:hover { background: #218838; }
+        
+        /* Audio Player UI */
+        .player-controls { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+        .seekbar { flex: 1; }
+        .time-display { font-family: monospace; font-size: 14px; width: 100px; text-align: center; }
+        .recommend-box { background: #e9ecef; border-left: 4px solid #17a2b8; padding: 12px; margin-bottom: 15px; border-radius: 4px; font-size: 13px; display: none; }
         #status { margin-top: 15px; font-weight: bold; font-size: 14px; text-align: center; }
     </style>
 </head>
 <body>
 
     <div class="card">
-        <h2>Genshin MIDI to AHK v2 Converter</h2>
+        <h2>Genshin MIDI to AHK v2 Converter Pro</h2>
         
         <div class="form-group">
-            <label for="midi-input">Chọn file MIDI (.mid):</label>
+            <label for="midi-input">1. Chọn file MIDI (.mid):</label>
             <input type="file" id="midi-input" accept=".mid">
         </div>
 
+        <!-- Trình nghe thử & Cắt nhạc -->
+        <div id="player-section" style="display: none;">
+            <h3>2. Nghe thử & Chọn khoảng thời gian (Web Audio Player)</h3>
+            <div class="player-controls">
+                <button id="play-btn">Play</button>
+                <input type="range" id="seekbar" class="seekbar" min="0" value="0" step="0.1">
+                <span id="time-display" class="time-display">00:00 / 00:00</span>
+            </div>
+            
+            <div class="grid-2" style="margin-top: 15px;">
+                <div class="form-group">
+                    <label>Bắt đầu (giây):</label>
+                    <div style="display:flex; gap: 5px;">
+                        <input type="number" id="start-time" placeholder="0" step="any">
+                        <button id="set-start-btn" style="white-space: nowrap;">Đặt mốc hiện tại</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Kết thúc (giây):</label>
+                    <div style="display:flex; gap: 5px;">
+                        <input type="number" id="end-time" placeholder="Hết bài" step="any">
+                        <button id="set-end-btn" style="white-space: nowrap;">Đặt mốc hiện tại</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="recommend-box" class="recommend-box"></div>
+
         <div class="form-group">
-            <label for="inst-select">Chọn nhạc cụ:</label>
+            <label for="inst-select">3. Chọn nhạc cụ xuất AHK:</label>
             <select id="inst-select">
-                <option value="lyre">Piano / Lyre (C Major, C4-B6)</option>
-                <option value="sumeru">Đàn Sumeru (C Dorian, C4-Bb6)</option>
-                <option value="guitar">Guitar Skirk (C Major, C4-B5 - 2 Octaves)</option>
+                <option value="lyre">Piano / Lyre (C Major | C4–B6 | 3 Octaves)</option>
+                <option value="sumeru">Đàn Sumeru (C Dorian | C4–Bb6)</option>
+                <option value="guitar">Guitar Skirk (C Major | C4–B5 | 2 Octaves)</option>
             </select>
         </div>
 
-        <div class="time-range">
-            <div class="form-group">
-                <label for="start-time">Bắt đầu từ (giây):</label>
-                <input type="number" id="start-time" placeholder="Mặc định: 0" step="any">
-            </div>
-            <div class="form-group">
-                <label for="end-time">Kết thúc tại (giây):</label>
-                <input type="number" id="end-time" placeholder="Mặc định: Hết bài" step="any">
-            </div>
-        </div>
-
-        <button id="convert-btn">Chuyển đổi & Tải AHK</button>
+        <button id="convert-btn" class="success" style="width: 100%; padding: 14px; font-size: 16px;">Xuất File AutoHotkey v2 (.ahk)</button>
         <div id="status"></div>
     </div>
 
+    <script type="module">
+        // JavaScript Web Audio Synth đơn giản để nghe thử & quản lý Player UI
+        let audioCtx = null;
+        let isPlaying = false;
+        let midiNotes = []; // Stores {ms, note, duration}
+        let totalDurationSec = 0;
+        let animationFrame = null;
+        let startTimeMs = 0;
+        let playbackStartOffset = 0;
+
+        window.parsedMidiData = null; // Cầu nối truyền dữ liệu cho PyScript
+
+        document.getElementById('midi-input').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            document.getElementById('status').style.color = 'black';
+            document.getElementById('status').innerText = 'Đang đọc và phân tích dữ liệu MIDI...';
+            
+            // Gọi PyScript để parse dữ liệu MIDI chuẩn
+            if (window.parseMidiFromPy) {
+                await window.parseMidiFromPy(file);
+            }
+        });
+
+        window.initAudioPlayer = function(notes, durationSec) {
+            midiNotes = notes;
+            totalDurationSec = durationSec;
+            
+            document.getElementById('player-section').style.display = 'block';
+            const seekbar = document.getElementById('seekbar');
+            seekbar.max = durationSec;
+            seekbar.value = 0;
+            updateTimeDisplay(0, durationSec);
+            
+            document.getElementById('status').innerText = '';
+        };
+
+        function updateTimeDisplay(cur, total) {
+            const fmt = (s) => {
+                const m = Math.floor(s / 60);
+                const sec = Math.floor(s % 60);
+                return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+            };
+            document.getElementById('time-display').innerText = `${fmt(cur)} / ${fmt(total)}`;
+        }
+
+        // Audio Playback
+        const playBtn = document.getElementById('play-btn');
+        playBtn.addEventListener('click', () => {
+            if (isPlaying) pauseAudio();
+            else playAudio(parseFloat(document.getElementById('seekbar').value));
+        });
+
+        document.getElementById('seekbar').addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            updateTimeDisplay(val, totalDurationSec);
+            if (isPlaying) {
+                pauseAudio();
+                playAudio(val);
+            }
+        });
+
+        function playAudio(startSec) {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            isPlaying = true;
+            playBtn.innerText = 'Pause';
+            
+            startTimeMs = performance.now();
+            playbackStartOffset = startSec;
+
+            // Schedule web audio oscillators
+            const startMs = startSec * 1000;
+            const now = audioCtx.currentTime;
+
+            midiNotes.forEach(n => {
+                if (n.ms >= startMs) {
+                    const delay = (n.ms - startMs) / 1000;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = 'sine';
+                    osc.frequency.value = 440 * Math.pow(2, (n.note - 69) / 12); // MIDI note -> Hz
+                    
+                    gain.gain.setValueAtTime(0.15, now + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + Math.min(n.dur / 1000, 1.5));
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.start(now + delay);
+                    osc.stop(now + delay + Math.min(n.dur / 1000, 1.5));
+                }
+            });
+
+            function tick() {
+                if (!isPlaying) return;
+                const elapsed = (performance.now() - startTimeMs) / 1000;
+                const curTime = playbackStartOffset + elapsed;
+                if (curTime >= totalDurationSec) {
+                    pauseAudio();
+                    document.getElementById('seekbar').value = 0;
+                    updateTimeDisplay(0, totalDurationSec);
+                    return;
+                }
+                document.getElementById('seekbar').value = curTime;
+                updateTimeDisplay(curTime, totalDurationSec);
+                animationFrame = requestAnimationFrame(tick);
+            }
+            tick();
+        }
+
+        function pauseAudio() {
+            isPlaying = false;
+            playBtn.innerText = 'Play';
+            if (audioCtx) {
+                audioCtx.close();
+                audioCtx = null;
+            }
+            if (animationFrame) cancelAnimationFrame(animationFrame);
+        }
+
+        // Set Trimmer Buttons
+        document.getElementById('set-start-btn').addEventListener('click', () => {
+            const cur = parseFloat(document.getElementById('seekbar').value);
+            document.getElementById('start-time').value = cur.toFixed(2);
+        });
+        document.getElementById('set-end-btn').addEventListener('click', () => {
+            const cur = parseFloat(document.getElementById('seekbar').value);
+            document.getElementById('end-time').value = cur.toFixed(2);
+        });
+    </script>
+
     <script type="py">
 import struct
-from js import document, Uint8Array, File, URL, Blob
+from js import document, window, Uint8Array, Blob, URL
 
 NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-MAJOR_PROFILE = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
 
+# C4 chuẩn MIDI = 60
 INSTRUMENTS = {
     'lyre': {
         'name': 'Lyre / Piano (C Major)',
-        'min_note': 48, 'max_note': 83,
+        'min_note': 60, # C4
+        'max_note': 95, # B6
         'map': {
-            48:'z', 50:'x', 52:'c', 53:'v', 55:'b', 57:'n', 59:'m',
-            60:'a', 62:'s', 64:'d', 65:'f', 67:'g', 69:'h', 71:'j',
-            72:'q', 74:'w', 76:'e', 77:'r', 79:'t', 81:'y', 83:'u'
+            # Low: C4-B4 (60-71)
+            60:'z', 62:'x', 64:'c', 65:'v', 67:'b', 69:'n', 71:'m',
+            # Mid: C5-B5 (72-83)
+            72:'a', 74:'s', 76:'d', 77:'f', 79:'g', 81:'h', 83:'j',
+            # High: C6-B6 (84-95)
+            84:'q', 86:'w', 88:'e', 89:'r', 91:'t', 93:'y', 95:'u'
         },
         'diatonic': [0, 2, 4, 5, 7, 9, 11]
     },
     'sumeru': {
         'name': 'Đàn Sumeru (C Dorian)',
-        'min_note': 48, 'max_note': 82,
+        'min_note': 60, # C4
+        'max_note': 94, # Bb6
         'map': {
-            48:'z', 50:'x', 51:'c', 53:'v', 55:'b', 57:'n', 58:'m',
-            60:'a', 62:'s', 63:'d', 65:'f', 67:'g', 69:'h', 70:'j',
-            72:'q', 73:'w', 75:'e', 77:'r', 79:'t', 80:'y', 82:'u'
+            # Low: C4-Bb4
+            60:'z', 62:'x', 63:'c', 65:'v', 67:'b', 69:'n', 70:'m',
+            # Mid: C5-Bb5
+            72:'a', 74:'s', 75:'d', 77:'f', 79:'g', 81:'h', 82:'j',
+            # High: C6-Bb6 (C6, Db6, Eb6, F6, G6, Ab6, Bb6)
+            84:'q', 85:'w', 87:'e', 89:'r', 91:'t', 92:'y', 94:'u'
         },
         'diatonic_low_mid': [0, 2, 3, 5, 7, 9, 10],
         'diatonic_high': [0, 1, 3, 5, 7, 8, 10]
     },
     'guitar': {
-        'name': 'Guitar Skirk',
-        'min_note': 48, 'max_note': 71,
+        'name': 'Guitar Skirk (2 Octaves)',
+        'min_note': 60, # C4
+        'max_note': 83, # B5
         'map': {
-            48:'z', 50:'x', 52:'c', 53:'v', 55:'b', 57:'n', 59:'m',
-            60:'a', 62:'s', 64:'d', 65:'f', 67:'g', 69:'h', 71:'j'
+            # Low: C4-B4
+            60:'z', 62:'x', 64:'c', 65:'v', 67:'b', 69:'n', 71:'m',
+            # Mid: C5-B5
+            72:'a', 74:'s', 76:'d', 77:'f', 79:'g', 81:'h', 83:'j'
         },
         'diatonic': [0, 2, 4, 5, 7, 9, 11]
     }
 }
 
-async def process_file(event):
-    status_div = document.getElementById("status")
-    status_div.style.color = "black"
-    status_div.innerText = "Đang xử lý MIDI..."
+parsed_events_global = []
 
-    file_input = document.getElementById("midi-input")
-    if not file_input.files.length:
-        status_div.style.color = "red"
-        status_div.innerText = "Vui lòng chọn file MIDI trước!"
-        return
-        
-    file = file_input.files.item(0)
+async def parse_midi_file(file):
+    global parsed_events_global
     array_buffer = await file.arrayBuffer()
     data = bytes(Uint8Array.new(array_buffer))
 
-    try:
-        header_len = struct.unpack('>I', data[4:8])[0]
-        format_type, num_tracks, division = struct.unpack('>HHH', data[8:8+header_len])
+    header_len = struct.unpack('>I', data[4:8])[0]
+    format_type, num_tracks, division = struct.unpack('>HHH', data[8:8+header_len])
 
-        idx = 8 + header_len
-        events, tempos = [], []
+    idx = 8 + header_len
+    raw_note_events = [] # {start_tick, end_tick, note}
+    tempos = []
 
-        for _ in range(num_tracks):
-            if idx >= len(data) or data[idx:idx+4] != b'MTrk': break
-            trk_len = struct.unpack('>I', data[idx+4:idx+8])[0]
-            trk_data = data[idx+8:idx+8+trk_len]
-            idx += 8 + trk_len
-            t_idx, curr_tick, running_status = 0, 0, 0
-            while t_idx < len(trk_data):
-                delta = 0
+    for _ in range(num_tracks):
+        if idx >= len(data) or data[idx:idx+4] != b'MTrk': break
+        trk_len = struct.unpack('>I', data[idx+4:idx+8])[0]
+        trk_data = data[idx+8:idx+8+trk_len]
+        idx += 8 + trk_len
+        
+        t_idx, curr_tick, running_status = 0, 0, 0
+        active_notes = {} # pitch -> start_tick
+
+        while t_idx < len(trk_data):
+            delta = 0
+            while True:
+                b = trk_data[t_idx]
+                t_idx += 1
+                delta = (delta << 7) | (b & 0x7F)
+                if not (b & 0x80): break
+            curr_tick += delta
+            
+            status = trk_data[t_idx]
+            if status >= 0x80:
+                running_status = status
+                t_idx += 1
+            else:
+                status = running_status
+                
+            cmd = status & 0xF0
+            channel = status & 0x0F
+
+            # FIX BUG 3: Bỏ qua Channel 10 (Channel index 9 - Trống)
+            if channel == 9:
+                if cmd in (0x80, 0x90, 0xA0, 0xB0, 0xE0): t_idx += 2
+                elif cmd in (0xC0, 0xD0): t_idx += 1
+                continue
+
+            if cmd == 0x90 or cmd == 0x80:
+                p, v = trk_data[t_idx], trk_data[t_idx+1]
+                t_idx += 2
+                if cmd == 0x90 and v > 0:
+                    active_notes[p] = curr_tick
+                else: # Note Off
+                    if p in active_notes:
+                        raw_note_events.append((active_notes[p], curr_tick, p))
+                        del active_notes[p]
+            elif cmd in (0xA0, 0xB0, 0xE0): t_idx += 2
+            elif cmd in (0xC0, 0xD0): t_idx += 1
+            elif status == 0xFF:
+                meta_type = trk_data[t_idx]
+                t_idx += 1
+                length = 0
                 while True:
                     b = trk_data[t_idx]
                     t_idx += 1
-                    delta = (delta << 7) | (b & 0x7F)
+                    length = (length << 7) | (b & 0x7F)
                     if not (b & 0x80): break
-                curr_tick += delta
-                status = trk_data[t_idx]
-                if status >= 0x80:
-                    running_status = status
-                    t_idx += 1
-                else: status = running_status
-                cmd = status & 0xF0
-                if cmd in (0x80, 0x90):
-                    p, v = trk_data[t_idx], trk_data[t_idx+1]
-                    t_idx += 2
-                    if cmd == 0x90 and v > 0: events.append((curr_tick, p))
-                elif cmd in (0xA0, 0xB0, 0xE0): t_idx += 2
-                elif cmd in (0xC0, 0xD0): t_idx += 1
-                elif status == 0xFF:
-                    meta_type = trk_data[t_idx]
-                    t_idx += 1
-                    length = 0
-                    while True:
-                        b = trk_data[t_idx]
-                        t_idx += 1
-                        length = (length << 7) | (b & 0x7F)
-                        if not (b & 0x80): break
-                    if meta_type == 0x51 and length == 3:
-                        us_per_beat = struct.unpack('>I', b'\x00' + trk_data[t_idx:t_idx+3])[0]
-                        tempos.append((curr_tick, us_per_beat))
-                    t_idx += length
+                if meta_type == 0x51 and length == 3:
+                    us_per_beat = struct.unpack('>I', b'\x00' + trk_data[t_idx:t_idx+3])[0]
+                    tempos.append((curr_tick, us_per_beat))
+                t_idx += length
 
-        tempos.sort(key=lambda x: x[0])
-        if not tempos or tempos[0][0] > 0: tempos.insert(0, (0, 500000))
+    tempos.sort(key=lambda x: x[0])
+    if not tempos or tempos[0][0] > 0: tempos.insert(0, (0, 500000))
 
-        def tick_to_ms(tick):
-            ms, last_t, last_us = 0.0, 0, tempos[0][1]
-            for t_tick, t_us in tempos:
-                if tick < t_tick: break
-                ms += (t_tick - last_t) * (last_us / division) / 1000.0
-                last_t, last_us = t_tick, t_us
-            ms += (tick - last_t) * (last_us / division) / 1000.0
-            return ms
+    def tick_to_ms(tick):
+        ms, last_t, last_us = 0.0, 0, tempos[0][1]
+        for t_tick, t_us in tempos:
+            if tick < t_tick: break
+            ms += (t_tick - last_t) * (last_us / division) / 1000.0
+            last_t, last_us = t_tick, t_us
+        ms += (tick - last_t) * (last_us / division) / 1000.0
+        return ms
 
-        raw_events = [(tick_to_ms(t), p) for t, p in events]
+    # Convert to ms
+    parsed_events_global = []
+    max_ms = 0
+    js_notes = []
+    
+    for start_t, end_t, p in raw_note_events:
+        start_ms = tick_to_ms(start_t)
+        end_ms = tick_to_ms(end_t)
+        dur = max(end_ms - start_ms, 50)
+        parsed_events_global.append((start_ms, end_ms, p))
+        js_notes.append({"ms": start_ms, "note": p, "dur": dur})
+        if end_ms > max_ms: max_ms = end_ms
 
-        # Lọc thời gian nếu có nhập
-        start_val = document.getElementById("start-time").value
-        end_val = document.getElementById("end-time").value
-        start_sec = float(start_val) if start_val else None
-        end_sec = float(end_val) if end_val else None
+    # Khoản thời lượng bài nhạc (giây)
+    total_sec = max_ms / 1000.0
 
-        if start_sec is not None or end_sec is not None:
-            filtered = []
-            for ms, p in raw_events:
-                sec = ms / 1000.0
-                if start_sec is not None and sec < start_sec: continue
-                if end_sec is not None and sec > end_sec: continue
-                filtered.append((ms, p))
-            raw_events = filtered
+    # Truyền dữ liệu sang Web Audio Player
+    from pyodide.ffi import to_js
+    window.initAudioPlayer(to_js(js_notes), total_sec)
 
-        if not raw_events:
-            status_div.style.color = "red"
-            status_div.innerText = "Không tìm thấy nốt nhạc nào trong đoạn chọn!"
-            return
+    # Đánh giá & Gợi ý Nhạc cụ tối ưu theo Fit-Score
+    evaluate_recommendations()
 
-        inst_type = document.getElementById("inst-select").value
-        inst = INSTRUMENTS[inst_type]
+def evaluate_recommendations():
+    if not parsed_events_global: return
+    
+    # FIX BUG 4: Skyline Melody Extraction
+    # Lấy note cao nhất tại mỗi mốc Note-On
+    sorted_events = sorted(parsed_events_global, key=lambda x: x[0])
+    skyline = []
+    for start_ms, end_ms, p in sorted_events:
+        # Tìm note cao nhất đang vang tại mốc start_ms
+        active_pitches = [pitch for s, e, pitch in parsed_events_global if s <= start_ms < e]
+        max_p = max(active_pitches) if active_pitches else p
+        skyline.append((start_ms, max_p))
 
-        pitch_counts = [0] * 12
-        for _, p in raw_events: pitch_counts[p % 12] += 1
-        best_shift = max(range(12), key=lambda shift: sum(pitch_counts[(i + shift) % 12] * MAJOR_PROFILE[i] for i in range(12)))
-        detected_key_name = NOTE_NAMES[best_shift] + " Major"
-        transpose_offset = -best_shift if best_shift <= 6 else (12 - best_shift)
+    # Đánh giá Fit-score từng nhạc cụ bằng cách thử mọi shift từ -6 đến +5
+    scores = {}
+    best_shifts = {}
 
-        bucket_map = {}
-        for ms, p in raw_events:
-            tb = round(ms / 15.0) * 15.0
-            if tb not in bucket_map or p > bucket_map[tb]: bucket_map[tb] = p
+    for inst_key, inst in INSTRUMENTS.items():
+        best_fit = -1
+        best_shift = 0
+        
+        for shift in range(-6, 6):
+            fit_count = 0
+            for _, p in skyline:
+                tp = p + shift
+                pc = tp % 12
+                if inst_key == 'sumeru':
+                    diatonic = inst['diatonic_high'] if tp >= 84 else inst['diatonic_low_mid']
+                else:
+                    diatonic = inst['diatonic']
+                if pc in diatonic:
+                    fit_count += 1
+            if fit_count > best_fit:
+                best_fit = fit_count
+                best_shift = shift
 
-        processed_notes = []
-        for ms, p in sorted(bucket_map.items()):
-            tp = p + transpose_offset
+        fit_percent = round((best_fit / len(skyline)) * 100, 1) if skyline else 0
+        scores[inst_key] = fit_percent
+        best_shifts[inst_key] = best_shift
+
+    rec_box = document.getElementById("recommend-box")
+    rec_box.style.display = "block"
+    
+    recommended_inst = max(scores, key=scores.get)
+    rec_box.innerHTML = f"""<strong>Phân tích Nhạc cụ Tối ưu (Fit-Score):</strong><br>
+    • <b>{INSTRUMENTS['lyre']['name']}</b>: Fit {scores['lyre']}% (Shift {best_shifts['lyre']})<br>
+    • <b>{INSTRUMENTS['sumeru']['name']}</b>: Fit {scores['sumeru']}% (Shift {best_shifts['sumeru']})<br>
+    • <b>{INSTRUMENTS['guitar']['name']}</b>: Fit {scores['guitar']}% (Shift {best_shifts['guitar']})<br>
+    👉 <b>Đề xuất chọn: {INSTRUMENTS[recommended_inst]['name']}</b> (Đạt độ trùng khớp giai điệu cao nhất)"""
+    
+    document.getElementById("inst-select").value = recommended_inst
+
+async def process_conversion(event):
+    status_div = document.getElementById("status")
+    if not parsed_events_global:
+        status_div.style.color = "red"
+        status_div.innerText = "Vui lòng chọn file MIDI hợp lệ!"
+        return
+
+    # Lọc theo khoảng thời gian Trimmer
+    start_val = document.getElementById("start-time").value
+    end_val = document.getElementById("end-time").value
+    start_sec = float(start_val) if start_val else None
+    end_sec = float(end_val) if end_val else None
+
+    filtered_events = []
+    for s_ms, e_ms, p in parsed_events_global:
+        sec = s_ms / 1000.0
+        if start_sec is not None and sec < start_sec: continue
+        if end_sec is not None and sec > end_sec: continue
+        filtered_events.append((s_ms, e_ms, p))
+
+    if not filtered_events:
+        status_div.style.color = "red"
+        status_div.innerText = "Không tìm thấy nốt nhạc nào trong đoạn thời gian chọn!"
+        return
+
+    # Extract Skyline cho đoạn cắt
+    sorted_events = sorted(filtered_events, key=lambda x: x[0])
+    skyline = []
+    for start_ms, end_ms, p in sorted_events:
+        active_pitches = [pitch for s, e, pitch in filtered_events if s <= start_ms < e]
+        max_p = max(active_pitches) if active_pitches else p
+        skyline.append((start_ms, max_p))
+
+    inst_type = document.getElementById("inst-select").value
+    inst = INSTRUMENTS[inst_type]
+
+    # FIX BUG 2: Dò Shift bằng Fit-Score trực tiếp trên Scale Mục Tiêu của Nhạc Cụ
+    best_fit = -1
+    best_shift = 0
+    for shift in range(-6, 6):
+        fit_count = 0
+        for _, p in skyline:
+            tp = p + shift
             pc = tp % 12
-            diatonic = (inst['diatonic_high'] if tp >= 72 else inst['diatonic_low_mid']) if inst_type == 'sumeru' else inst['diatonic']
-            if pc not in diatonic:
-                closest_pc = min(diatonic, key=lambda x: min(abs(x - pc), 12 - abs(x - pc)))
-                tp = tp - pc + closest_pc
-            while tp < inst['min_note']: tp += 12
-            while tp > inst['max_note']: tp -= 12
-            if tp in inst['map']:
-                processed_notes.append((ms, inst['map'][tp], f"{NOTE_NAMES[tp%12]}{(tp//12)-1}"))
+            diatonic = (inst['diatonic_high'] if tp >= 84 else inst['diatonic_low_mid']) if inst_type == 'sumeru' else inst['diatonic']
+            if pc in diatonic: fit_count += 1
+        if fit_count > best_fit:
+            best_fit = fit_count
+            best_shift = shift
 
-        final_song_data = []
-        last_ms, last_key = -10000, None
-        for ms, key, note_name in processed_notes:
-            if key == last_key and (ms - last_ms) < 80: continue
-            if len(final_song_data) > 0:
-                prev_ms = final_song_data[-1][0]
-                delay = max(int(round(ms - prev_ms)), 10)
-                final_song_data[-1] = (final_song_data[-1][0], final_song_data[-1][1], final_song_data[-1][2], delay)
-            final_song_data.append((ms, key, note_name, 200))
-            last_ms, last_key = ms, key
+    transpose_offset = best_shift
 
-        songdata_lines = [f'        ["{k}", {d}],  ; {n}' for _, k, n, d in final_song_data]
-        song_data_str = "\n".join(songdata_lines)
+    # Process Notes
+    processed_notes = []
+    for ms, p in skyline:
+        tp = p + transpose_offset
+        pc = tp % 12
+        diatonic = (inst['diatonic_high'] if tp >= 84 else inst['diatonic_low_mid']) if inst_type == 'sumeru' else inst['diatonic']
+        
+        # Snap nốt lệch scale về nốt gần nhất trong scale
+        if pc not in diatonic:
+            closest_pc = min(diatonic, key=lambda x: min(abs(x - pc), 12 - abs(x - pc)))
+            tp = tp - pc + closest_pc
+            
+        # FIX BUG 1: Clamp đúng chuẩn Octave với C4 = 60
+        while tp < inst['min_note']: tp += 12
+        while tp > inst['max_note']: tp -= 12
 
-        # Template AHK v2 chuẩn 100% cú pháp
-        ahk_code = f"""; ===================================================
+        if tp in inst['map']:
+            # Viết comment Tên Nốt (Ví dụ: C4, Eb5...)
+            octave = (tp // 12) - 1
+            note_name = f"{NOTE_NAMES[tp % 12]}{octave}"
+            processed_notes.append((ms, inst['map'][tp], note_name))
+
+    # Lọc trùng < 80ms & Tính Delay
+    final_song_data = []
+    last_ms, last_key = -10000, None
+
+    for ms, key, note_name in processed_notes:
+        if key == last_key and (ms - last_ms) < 80: continue
+        if len(final_song_data) > 0:
+            prev_ms = final_song_data[-1][0]
+            delay = max(int(round(ms - prev_ms)), 10)
+            final_song_data[-1] = (final_song_data[-1][0], final_song_data[-1][1], final_song_data[-1][2], delay)
+        final_song_data.append((ms, key, note_name, 200))
+        last_ms, last_key = ms, key
+
+    songdata_lines = [f'        ["{k}", {d}],  ; {n}' for _, k, n, d in final_song_data]
+    song_data_str = "\n".join(songdata_lines)
+
+    # Export AHK v2 Format Chuẩn 100%
+    ahk_code = f"""; ===================================================
 ; Nhạc cụ: {inst['name']}
-; Key gốc phát hiện: {detected_key_name}
-; Hệ số Transpose: {transpose_offset} bán âm
+; Hệ số Transpose tối ưu: {transpose_offset} bán âm
 ; ===================================================
 #Requires AutoHotkey v2.0
 #SingleInstance Force
@@ -290,21 +571,20 @@ FormatKeys(keyString) {{
     return downs ups
 }}"""
 
-        blob = Blob.new([ahk_code], { "type": "text/plain" })
-        url = URL.createObjectURL(blob)
-        a = document.createElement("a")
-        a.href = url
-        a.download = f"{file.name.rsplit('.', 1)[0]}_{inst_type}.ahk"
-        a.click()
+    # Tải file về máy
+    blob = Blob.new([ahk_code], { "type": "text/plain" })
+    url = URL.createObjectURL(blob)
+    a = document.createElement("a")
+    a.href = url
+    a.download = f"Genshin_{inst_type}.ahk"
+    a.click()
 
-        status_div.style.color = "green"
-        status_div.innerText = "Chuyển đổi thành công! Tệp đã được tải xuống."
-    except Exception as e:
-        status_div.style.color = "red"
-        status_div.innerText = f"Lỗi xử lý file: {str(e)}"
+    status_div.style.color = "green"
+    status_div.innerText = "Xuất file AHK v2 thành công!"
 
 from pyodide.ffi import create_proxy
-document.getElementById("convert-btn").addEventListener("click", create_proxy(process_file))
+window.parseMidiFromPy = create_proxy(parse_midi_file)
+document.getElementById("convert-btn").addEventListener("click", create_proxy(process_conversion))
     </script>
 </body>
 </html>
