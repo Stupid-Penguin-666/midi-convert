@@ -80,16 +80,16 @@
     </div>
 
     <script type="module">
-        // JavaScript Web Audio Synth đơn giản để nghe thử & quản lý Player UI
         let audioCtx = null;
         let isPlaying = false;
-        let midiNotes = []; // Stores {ms, note, duration}
+        let midiNotes = []; 
         let totalDurationSec = 0;
         let animationFrame = null;
         let startTimeMs = 0;
         let playbackStartOffset = 0;
+        let activeOscillators = [];
 
-        window.parsedMidiData = null; // Cầu nối truyền dữ liệu cho PyScript
+        window.parsedMidiData = null;
 
         document.getElementById('midi-input').addEventListener('change', async (e) => {
             const file = e.target.files[0];
@@ -98,7 +98,6 @@
             document.getElementById('status').style.color = 'black';
             document.getElementById('status').innerText = 'Đang đọc và phân tích dữ liệu MIDI...';
             
-            // Gọi PyScript để parse dữ liệu MIDI chuẩn
             if (window.parseMidiFromPy) {
                 await window.parseMidiFromPy(file);
             }
@@ -126,58 +125,77 @@
             document.getElementById('time-display').innerText = `${fmt(cur)} / ${fmt(total)}`;
         }
 
-        // Audio Playback
         const playBtn = document.getElementById('play-btn');
-        playBtn.addEventListener('click', () => {
-            if (isPlaying) pauseAudio();
-            else playAudio(parseFloat(document.getElementById('seekbar').value));
+        playBtn.addEventListener('click', async () => {
+            if (isPlaying) {
+                pauseAudio();
+            } else {
+                await playAudio(parseFloat(document.getElementById('seekbar').value));
+            }
         });
 
-        document.getElementById('seekbar').addEventListener('input', (e) => {
+        document.getElementById('seekbar').addEventListener('input', async (e) => {
             const val = parseFloat(e.target.value);
             updateTimeDisplay(val, totalDurationSec);
             if (isPlaying) {
                 pauseAudio();
-                playAudio(val);
+                await playAudio(val);
             }
         });
 
-        function playAudio(startSec) {
-            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        async function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                await audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        async function playAudio(startSec) {
+            const ctx = await getAudioContext();
             isPlaying = true;
             playBtn.innerText = 'Pause';
             
             startTimeMs = performance.now();
             playbackStartOffset = startSec;
 
-            // Schedule web audio oscillators
             const startMs = startSec * 1000;
-            const now = audioCtx.currentTime;
+            const now = ctx.currentTime;
+
+            stopAllOscillators();
 
             midiNotes.forEach(n => {
                 if (n.ms >= startMs) {
-                    const delay = (n.ms - startMs) / 1000;
-                    const osc = audioCtx.createOscillator();
-                    const gain = audioCtx.createGain();
+                    const delay = (n.ms - startMs) / 1000.0;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
                     
                     osc.type = 'sine';
-                    osc.frequency.value = 440 * Math.pow(2, (n.note - 69) / 12); // MIDI note -> Hz
+                    osc.frequency.value = 440 * Math.pow(2, (n.note - 69) / 12);
                     
-                    gain.gain.setValueAtTime(0.15, now + delay);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + Math.min(n.dur / 1000, 1.5));
+                    const noteDuration = Math.min(n.dur / 1000.0, 1.5);
+                    const startTime = now + delay;
+
+                    gain.gain.setValueAtTime(0.15, startTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + noteDuration);
                     
                     osc.connect(gain);
-                    gain.connect(audioCtx.destination);
+                    gain.connect(ctx.destination);
                     
-                    osc.start(now + delay);
-                    osc.stop(now + delay + Math.min(n.dur / 1000, 1.5));
+                    osc.start(startTime);
+                    osc.stop(startTime + noteDuration);
+
+                    activeOscillators.push(osc);
                 }
             });
 
             function tick() {
                 if (!isPlaying) return;
-                const elapsed = (performance.now() - startTimeMs) / 1000;
+                const elapsed = (performance.now() - startTimeMs) / 1000.0;
                 const curTime = playbackStartOffset + elapsed;
+                
                 if (curTime >= totalDurationSec) {
                     pauseAudio();
                     document.getElementById('seekbar').value = 0;
@@ -191,17 +209,20 @@
             tick();
         }
 
+        function stopAllOscillators() {
+            activeOscillators.forEach(osc => {
+                try { osc.stop(); } catch(e) {}
+            });
+            activeOscillators = [];
+        }
+
         function pauseAudio() {
             isPlaying = false;
             playBtn.innerText = 'Play';
-            if (audioCtx) {
-                audioCtx.close();
-                audioCtx = null;
-            }
+            stopAllOscillators();
             if (animationFrame) cancelAnimationFrame(animationFrame);
         }
 
-        // Set Trimmer Buttons
         document.getElementById('set-start-btn').addEventListener('click', () => {
             const cur = parseFloat(document.getElementById('seekbar').value);
             document.getElementById('start-time').value = cur.toFixed(2);
@@ -305,7 +326,7 @@ async def parse_midi_file(file):
             cmd = status & 0xF0
             channel = status & 0x0F
 
-            # FIX BUG 3: Bỏ qua Channel 10 (Channel index 9 - Trống)
+            # FIX BUG 3: Lọc Channel 10 (Channel index 9 - Trống)
             if channel == 9:
                 if cmd in (0x80, 0x90, 0xA0, 0xB0, 0xE0): t_idx += 2
                 elif cmd in (0xC0, 0xD0): t_idx += 1
@@ -348,7 +369,6 @@ async def parse_midi_file(file):
         ms += (tick - last_t) * (last_us / division) / 1000.0
         return ms
 
-    # Convert to ms
     parsed_events_global = []
     max_ms = 0
     js_notes = []
@@ -361,30 +381,24 @@ async def parse_midi_file(file):
         js_notes.append({"ms": start_ms, "note": p, "dur": dur})
         if end_ms > max_ms: max_ms = end_ms
 
-    # Khoản thời lượng bài nhạc (giây)
     total_sec = max_ms / 1000.0
 
-    # Truyền dữ liệu sang Web Audio Player
     from pyodide.ffi import to_js
     window.initAudioPlayer(to_js(js_notes), total_sec)
 
-    # Đánh giá & Gợi ý Nhạc cụ tối ưu theo Fit-Score
     evaluate_recommendations()
 
 def evaluate_recommendations():
     if not parsed_events_global: return
     
     # FIX BUG 4: Skyline Melody Extraction
-    # Lấy note cao nhất tại mỗi mốc Note-On
     sorted_events = sorted(parsed_events_global, key=lambda x: x[0])
     skyline = []
     for start_ms, end_ms, p in sorted_events:
-        # Tìm note cao nhất đang vang tại mốc start_ms
         active_pitches = [pitch for s, e, pitch in parsed_events_global if s <= start_ms < e]
         max_p = max(active_pitches) if active_pitches else p
         skyline.append((start_ms, max_p))
 
-    # Đánh giá Fit-score từng nhạc cụ bằng cách thử mọi shift từ -6 đến +5
     scores = {}
     best_shifts = {}
 
@@ -430,7 +444,6 @@ async def process_conversion(event):
         status_div.innerText = "Vui lòng chọn file MIDI hợp lệ!"
         return
 
-    # Lọc theo khoảng thời gian Trimmer
     start_val = document.getElementById("start-time").value
     end_val = document.getElementById("end-time").value
     start_sec = float(start_val) if start_val else None
@@ -448,7 +461,6 @@ async def process_conversion(event):
         status_div.innerText = "Không tìm thấy nốt nhạc nào trong đoạn thời gian chọn!"
         return
 
-    # Extract Skyline cho đoạn cắt
     sorted_events = sorted(filtered_events, key=lambda x: x[0])
     skyline = []
     for start_ms, end_ms, p in sorted_events:
@@ -459,7 +471,7 @@ async def process_conversion(event):
     inst_type = document.getElementById("inst-select").value
     inst = INSTRUMENTS[inst_type]
 
-    # FIX BUG 2: Dò Shift bằng Fit-Score trực tiếp trên Scale Mục Tiêu của Nhạc Cụ
+    # FIX BUG 2: Fit-Score trực tiếp trên scale mục tiêu
     best_fit = -1
     best_shift = 0
     for shift in range(-6, 6):
@@ -475,29 +487,25 @@ async def process_conversion(event):
 
     transpose_offset = best_shift
 
-    # Process Notes
     processed_notes = []
     for ms, p in skyline:
         tp = p + transpose_offset
         pc = tp % 12
         diatonic = (inst['diatonic_high'] if tp >= 84 else inst['diatonic_low_mid']) if inst_type == 'sumeru' else inst['diatonic']
         
-        # Snap nốt lệch scale về nốt gần nhất trong scale
         if pc not in diatonic:
             closest_pc = min(diatonic, key=lambda x: min(abs(x - pc), 12 - abs(x - pc)))
             tp = tp - pc + closest_pc
             
-        # FIX BUG 1: Clamp đúng chuẩn Octave với C4 = 60
+        # FIX BUG 1: Clamp đúng Octave C4 = 60
         while tp < inst['min_note']: tp += 12
         while tp > inst['max_note']: tp -= 12
 
         if tp in inst['map']:
-            # Viết comment Tên Nốt (Ví dụ: C4, Eb5...)
             octave = (tp // 12) - 1
             note_name = f"{NOTE_NAMES[tp % 12]}{octave}"
             processed_notes.append((ms, inst['map'][tp], note_name))
 
-    # Lọc trùng < 80ms & Tính Delay
     final_song_data = []
     last_ms, last_key = -10000, None
 
@@ -513,7 +521,6 @@ async def process_conversion(event):
     songdata_lines = [f'        ["{k}", {d}],  ; {n}' for _, k, n, d in final_song_data]
     song_data_str = "\n".join(songdata_lines)
 
-    # Export AHK v2 Format Chuẩn 100%
     ahk_code = f"""; ===================================================
 ; Nhạc cụ: {inst['name']}
 ; Hệ số Transpose tối ưu: {transpose_offset} bán âm
@@ -571,7 +578,6 @@ FormatKeys(keyString) {{
     return downs ups
 }}"""
 
-    # Tải file về máy
     blob = Blob.new([ahk_code], { "type": "text/plain" })
     url = URL.createObjectURL(blob)
     a = document.createElement("a")
