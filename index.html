@@ -1,283 +1,963 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Genshin MIDI to AHK v2 Converter</title>
-    <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css">
-    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 700px; margin: 30px auto; padding: 0 20px; background-color: #f4f6f9; color: #333; }
-        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
-        h2 { margin-top: 0; color: #1a252f; border-bottom: 2px solid #eee; padding-bottom: 10px; }
-        h3 { font-size: 15px; color: #1a252f; margin: 0 0 10px 0; }
-        .form-group { margin-bottom: 18px; }
-        label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
-        input[type="file"], select, input[type="number"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
-        .time-range { display: flex; gap: 15px; align-items: flex-end; }
-        .time-range .form-group { flex: 1; margin-bottom: 8px; }
-        .quickset-btn { width: auto; padding: 8px 10px; font-size: 12px; background: #6c757d; margin-top: 4px; }
-        .quickset-btn:hover { background: #5a6268; }
-        button { width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; transition: background 0.2s; }
-        button:hover { background: #218838; }
-        button:disabled { background: #aaa; cursor: not-allowed; }
-        #status { margin-top: 15px; font-weight: bold; font-size: 14px; text-align: center; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Genshin MIDI Editor</title>
+<link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css">
+<script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+<style>
+  :root{
+    --bg:#2b3140; --panel:#3a4152; --panel2:#454e63; --accent:#3fae6a; --accent2:#2f8f54;
+    --teal:#3fae9e; --ink:#eef1f6; --muted:#a9b2c3; --line:#525b70; --warn:#e07a3f; --danger:#e0553f;
+  }
+  *{box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:0;background:var(--bg);color:var(--ink);}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px;}
+  .card{background:var(--panel);padding:20px;border-radius:10px;box-shadow:0 4px 15px rgba(0,0,0,.25);margin-bottom:18px;}
+  h2{margin-top:0;color:#fff;border-bottom:2px solid var(--line);padding-bottom:8px;font-size:18px;}
+  h3{font-size:14px;color:#fff;margin:0 0 8px 0;}
+  label{display:block;font-weight:600;margin-bottom:6px;font-size:13px;color:var(--muted);}
+  input[type="file"],select,input[type="number"]{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink);font-size:13px;}
+  .form-group{margin-bottom:14px;}
+  .row{display:flex;gap:14px;flex-wrap:wrap;}
+  .row > .form-group{flex:1;min-width:140px;}
+  button{padding:10px 14px;background:var(--accent);color:white;border:none;border-radius:6px;font-weight:bold;font-size:13px;cursor:pointer;transition:background .15s;}
+  button:hover{background:var(--accent2);}
+  button:disabled{background:#5a6274;cursor:not-allowed;color:#9aa1b0;}
+  button.secondary{background:var(--panel2);}
+  button.secondary:hover{background:#525c74;}
+  button.danger{background:var(--danger);}
+  button.danger:hover{background:#c9432c;}
+  #status,#editor-status{margin-top:12px;font-weight:600;font-size:13px;text-align:center;min-height:18px;}
+  .player-row{display:flex;align-items:center;gap:10px;}
+  #play-btn{width:auto;flex-shrink:0;}
+  #seekbar{flex:1;}
+  #time-label{font-size:12px;font-variant-numeric:tabular-nums;width:90px;text-align:right;flex-shrink:0;color:var(--muted);}
+  .quickset-row{display:flex;gap:8px;margin-top:8px;}
+  .quickset-row button{font-size:11px;padding:7px;flex:1;}
+  #recommend-panel{display:none;}
+  .rec-card{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:var(--panel2);}
+  .rec-card.best{border-color:var(--accent);}
+  .rec-title{font-weight:700;font-size:13px;display:flex;justify-content:space-between;color:#fff;}
+  .rec-badge{background:var(--accent);color:white;font-size:10px;padding:2px 8px;border-radius:10px;}
+  .rec-detail{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.5;}
+  .bar-bg{background:#20242f;border-radius:4px;height:5px;margin-top:5px;overflow:hidden;}
+  .bar-fill{background:var(--accent);height:100%;}
+  .launch-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  .launch-row button{flex:1;min-width:200px;padding:13px;font-size:14px;}
 
-        .player-row { display: flex; align-items: center; gap: 12px; }
-        #play-btn { width: auto; padding: 10px 16px; background: #007bff; flex-shrink: 0; }
-        #play-btn:hover { background: #0069d9; }
-        #seekbar { flex: 1; }
-        #time-label { font-size: 13px; font-variant-numeric: tabular-nums; width: 90px; text-align: right; flex-shrink: 0; color: #555; }
-        .quickset-row { display: flex; gap: 10px; margin-top: 10px; }
-        .quickset-row button { font-size: 12px; padding: 8px; background: #6c757d; }
-        .quickset-row button:hover { background: #5a6268; }
+  /* ---------- Editor ---------- */
+  #editor-section{display:none;}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;}
+  .toolbar .form-group{margin-bottom:0;min-width:120px;}
+  .toolbar .form-group.small{min-width:80px;}
+  .toolbar button{white-space:nowrap;}
+  .toggle-btn{background:var(--panel2);}
+  .toggle-btn.active{background:var(--teal);}
+  .grid-outer{border:1px solid var(--line);border-radius:8px;overflow:auto;background:#1f2430;max-height:520px;position:relative;}
+  .grid-ruler{display:flex;position:sticky;top:0;background:#161a24;z-index:3;border-bottom:1px solid var(--line);}
+  .ruler-cell{flex-shrink:0;font-size:9px;color:var(--muted);text-align:center;border-right:1px solid #2a3040;line-height:20px;height:20px;}
+  .ruler-cell.beat{border-right:1px solid #3d4457;}
+  .ruler-cell.measure{border-right:1px solid var(--teal);color:#fff;font-weight:600;}
+  .grid-body{display:flex;}
+  .key-labels{position:sticky;left:0;background:#161a24;z-index:2;border-right:1px solid var(--line);}
+  .key-label-cell{font-size:10px;color:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 8px;border-bottom:1px solid #262c3a;white-space:nowrap;}
+  .key-label-cell b{color:var(--teal);margin-right:6px;}
+  .key-label-cell.chordrow b{color:#c99bf0;}
+  .grid-cols{position:relative;}
+  .grid-row{display:flex;border-bottom:1px solid #262c3a;}
+  .cell{flex-shrink:0;border-right:1px solid #262c3a;cursor:pointer;}
+  .cell.beat-line{border-right:1px solid #3a4155;}
+  .cell.measure-line{border-right:1px solid #4a5a70;}
+  .cell:hover{background:#2c3345;}
+  .cell.active{background:var(--accent);border-color:var(--accent2);}
+  .cell.active.chordrow-cell{background:#8a5fc9;border-color:#6d47a8;}
+  .playhead{position:absolute;top:0;bottom:0;width:2px;background:#ff5e5e;z-index:4;pointer-events:none;}
 
-        #recommend-panel { display: none; }
-        .rec-card { border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
-        .rec-card.best { border-color: #28a745; background: #f3fdf5; }
-        .rec-card .rec-title { font-weight: 700; font-size: 14px; display: flex; justify-content: space-between; }
-        .rec-badge { background: #28a745; color: white; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
-        .rec-detail { font-size: 12.5px; color: #555; margin-top: 4px; line-height: 1.5; }
-        .bar-bg { background: #eee; border-radius: 4px; height: 6px; margin-top: 6px; overflow: hidden; }
-        .bar-fill { background: #28a745; height: 100%; }
-    </style>
+  .keyboard-legend{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:16px;}
+  .legend-btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center;cursor:pointer;font-size:11px;}
+  .legend-btn:hover{background:#525c74;}
+  .legend-btn .k{font-weight:700;color:var(--teal);}
+  .legend-btn.chord .k{color:#c99bf0;}
+  .legend-row-label{font-size:11px;color:var(--muted);margin:10px 0 4px;}
+
+  .note-hint{font-size:12px;color:var(--muted);margin-bottom:10px;}
+  #editor-warning{color:var(--warn);font-size:12.5px;font-weight:600;min-height:16px;margin-top:6px;}
+</style>
 </head>
 <body>
+<div class="wrap">
 
-    <div class="card">
-        <h2>Genshin MIDI to AHK v2 Converter</h2>
+  <!-- ============ STEP 1: IMPORT / PREVIEW ============ -->
+  <div class="card">
+    <h2>Bước 1 · Nhập MIDI (tùy chọn)</h2>
+    <div class="form-group">
+      <label for="midi-input">Chọn file MIDI (.mid) — hoặc bỏ qua để soạn từ đầu:</label>
+      <input type="file" id="midi-input" accept=".mid">
+    </div>
+    <div class="form-group">
+      <label>Nghe thử & chọn đoạn:</label>
+      <div class="player-row">
+        <button id="play-btn" disabled>▶ Nghe thử</button>
+        <input type="range" id="seekbar" min="0" max="100" step="0.01" value="0" disabled>
+        <span id="time-label">0:00 / 0:00</span>
+      </div>
+      <div class="quickset-row">
+        <button id="set-start-btn" class="secondary" disabled>⏱ Lấy làm điểm Bắt đầu</button>
+        <button id="set-end-btn" class="secondary" disabled>⏱ Lấy làm điểm Kết thúc</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="form-group">
+        <label for="start-time">Bắt đầu từ (giây):</label>
+        <input type="number" id="start-time" placeholder="Mặc định: 0" step="any">
+      </div>
+      <div class="form-group">
+        <label for="end-time">Kết thúc tại (giây):</label>
+        <input type="number" id="end-time" placeholder="Mặc định: Hết bài" step="any">
+      </div>
+    </div>
+    <div id="status"></div>
+  </div>
 
-        <div class="form-group">
-            <label for="midi-input">Chọn file MIDI (.mid):</label>
-            <input type="file" id="midi-input" accept=".mid">
-        </div>
+  <div class="card" id="recommend-panel">
+    <h2>Gợi ý nhạc cụ phù hợp</h2>
+    <div id="recommend-content"></div>
+  </div>
 
-        <div class="form-group">
-            <label>Nghe thử & chọn đoạn:</label>
-            <div class="player-row">
-                <button id="play-btn" disabled>▶ Nghe thử</button>
-                <input type="range" id="seekbar" min="0" max="100" step="0.01" value="0" disabled>
-                <span id="time-label">0:00 / 0:00</span>
-            </div>
-            <div class="quickset-row">
-                <button id="set-start-btn" disabled>⏱ Lấy làm điểm Bắt đầu</button>
-                <button id="set-end-btn" disabled>⏱ Lấy làm điểm Kết thúc</button>
-            </div>
-        </div>
+  <div class="card">
+    <div class="form-group">
+      <label for="inst-select">Chọn nhạc cụ:</label>
+      <select id="inst-select">
+        <option value="lyre">Piano / Lyre (C Major)</option>
+        <option value="sumeru">Đàn Sumeru (C Dorian)</option>
+        <option value="guitar">Guitar Skirk (C Major + hợp âm)</option>
+      </select>
+    </div>
+    <div class="launch-row">
+      <button id="open-editor-import-btn" disabled>Mở Piano Roll Editor (từ MIDI đã chọn)</button>
+      <button id="open-editor-blank-btn" class="secondary">Tạo bản nhạc trống (soạn từ đầu)</button>
+    </div>
+  </div>
+
+  <!-- ============ STEP 2: EDITOR ============ -->
+  <div class="card" id="editor-section">
+    <h2>Bước 2 · Piano Roll Editor</h2>
+    <div class="note-hint">Click vào ô trên lưới để bật/tắt nốt (tối đa 3 nốt cùng lúc trong 1 cột, đúng giới hạn trong game). Hàng trên cùng của Guitar Skirk là hàng hợp âm.</div>
+
+    <div class="toolbar">
+      <div class="form-group small">
+        <label>Nhạc cụ</label>
+        <select id="editor-inst-select">
+          <option value="lyre">Lyre</option>
+          <option value="sumeru">Sumeru</option>
+          <option value="guitar">Guitar Skirk</option>
+        </select>
+      </div>
+      <div class="form-group small">
+        <label>Tempo (BPM)</label>
+        <input type="number" id="editor-bpm" value="120" min="20" max="400">
+      </div>
+      <div class="form-group small">
+        <label>Độ chia lưới</label>
+        <select id="editor-subdivision">
+          <option value="1">1 (tròn)</option>
+          <option value="1/2">1/2</option>
+          <option value="1/4" selected>1/4</option>
+          <option value="1/8">1/8</option>
+          <option value="1/16">1/16</option>
+          <option value="1/32">1/32</option>
+        </select>
+      </div>
+      <button id="triplet-toggle-btn" class="toggle-btn">Triplet: Tắt</button>
+      <button id="zoom-out-btn" class="secondary">− Zoom</button>
+      <button id="zoom-in-btn" class="secondary">+ Zoom</button>
+      <button id="add-measure-btn" class="secondary">+ Ô nhịp</button>
+      <button id="remove-measure-btn" class="secondary">− Ô nhịp</button>
+      <button id="editor-play-btn">▶ Nghe thử</button>
+      <button id="clear-all-btn" class="danger">Xóa tất cả</button>
+    </div>
+    <div id="editor-warning"></div>
+
+    <div class="grid-outer" id="grid-outer">
+      <div class="grid-ruler" id="grid-ruler"></div>
+      <div class="grid-body">
+        <div class="key-labels" id="key-labels"></div>
+        <div class="grid-cols" id="grid-cols"></div>
+      </div>
     </div>
 
-    <div class="card" id="recommend-panel">
-        <h2>Gợi ý nhạc cụ phù hợp</h2>
-        <div id="recommend-content"></div>
+    <div class="legend-row-label">Nghe thử từng nốt (không dùng để soạn nhạc):</div>
+    <div class="keyboard-legend" id="legend-row-0"></div>
+    <div class="keyboard-legend" id="legend-row-1"></div>
+    <div class="keyboard-legend" id="legend-row-2"></div>
+
+    <div style="margin-top:18px;">
+      <button id="export-btn">Chuyển đổi & Tải AHK</button>
     </div>
+    <div id="editor-status"></div>
+  </div>
 
-    <div class="card">
-        <div class="form-group">
-            <label for="inst-select">Chọn nhạc cụ:</label>
-            <select id="inst-select">
-                <option value="lyre">Piano / Lyre (C Major, C4-B6)</option>
-                <option value="sumeru">Đàn Sumeru (C Dorian, C4-Bb6)</option>
-                <option value="guitar">Guitar Skirk (C Major, C4-B5 - 2 Octaves)</option>
-            </select>
-        </div>
+</div>
 
-        <div class="time-range">
-            <div class="form-group">
-                <label for="start-time">Bắt đầu từ (giây):</label>
-                <input type="number" id="start-time" placeholder="Mặc định: 0" step="any">
-            </div>
-            <div class="form-group">
-                <label for="end-time">Kết thúc tại (giây):</label>
-                <input type="number" id="end-time" placeholder="Mặc định: Hết bài" step="any">
-            </div>
-        </div>
+<script>
+// =====================================================================
+// INSTRUMENT DEFINITIONS (JS side) — mirrors the Python snap tables and
+// adds display labels / playback pitches for the editor.
+// =====================================================================
+const ROW_KEYS = ['q','w','e','r','t','y','u','a','s','d','f','g','h','j','z','x','c','v','b','n','m'];
 
-        <button id="convert-btn" disabled>Chuyển đổi & Tải AHK</button>
-        <div id="status"></div>
-    </div>
+const INSTRUMENTS = {
+  lyre: {
+    name: 'Piano / Lyre (C Major)',
+    rangeLo: 60, rangeHi: 95,
+    snapBands: [
+      {root:60, offsets:[0,2,4,5,7,9,11], keys:{0:'z',2:'x',4:'c',5:'v',7:'b',9:'n',11:'m'}, names:{0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, oct:4},
+      {root:72, offsets:[0,2,4,5,7,9,11], keys:{0:'a',2:'s',4:'d',5:'f',7:'g',9:'h',11:'j'}, names:{0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, oct:5},
+      {root:84, offsets:[0,2,4,5,7,9,11], keys:{0:'q',2:'w',4:'e',5:'r',7:'t',9:'y',11:'u'}, names:{0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, oct:6},
+    ],
+    primaryScale: new Set([0,2,4,5,7,9,11]),
+    chordRow: null,
+  },
+  sumeru: {
+    name: 'Đàn Sumeru (C Dorian)',
+    rangeLo: 60, rangeHi: 94,
+    snapBands: [
+      {root:60, offsets:[0,2,3,5,7,9,10], keys:{0:'z',2:'x',3:'c',5:'v',7:'b',9:'n',10:'m'}, names:{0:'C',2:'D',3:'Eb',5:'F',7:'G',9:'A',10:'Bb'}, oct:4},
+      {root:72, offsets:[0,2,3,5,7,9,10], keys:{0:'a',2:'s',3:'d',5:'f',7:'g',9:'h',10:'j'}, names:{0:'C',2:'D',3:'Eb',5:'F',7:'G',9:'A',10:'Bb'}, oct:5},
+      {root:84, offsets:[0,1,3,5,7,8,10], keys:{0:'q',1:'w',3:'e',5:'r',7:'t',8:'y',10:'u'}, names:{0:'C',1:'Db',3:'Eb',5:'F',7:'G',8:'Ab',10:'Bb'}, oct:6},
+    ],
+    primaryScale: new Set([0,2,3,5,7,9,10]),
+    chordRow: null,
+  },
+  guitar: {
+    name: 'Guitar Skirk',
+    rangeLo: 60, rangeHi: 83,
+    snapBands: [
+      {root:60, offsets:[0,2,4,5,7,9,11], keys:{0:'z',2:'x',4:'c',5:'v',7:'b',9:'n',11:'m'}, names:{0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, oct:4},
+      {root:72, offsets:[0,2,4,5,7,9,11], keys:{0:'a',2:'s',4:'d',5:'f',7:'g',9:'h',11:'j'}, names:{0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, oct:5},
+    ],
+    primaryScale: new Set([0,2,4,5,7,9,11]),
+    chordRow: [
+      {key:'q', label:'C',  pitches:[60,64,67]},
+      {key:'w', label:'Dm', pitches:[62,65,69]},
+      {key:'e', label:'Em', pitches:[64,67,71]},
+      {key:'r', label:'F',  pitches:[65,69,72]},
+      {key:'t', label:'G',  pitches:[67,71,74]},
+      {key:'y', label:'Am', pitches:[69,72,76]},
+      {key:'u', label:'G7', pitches:[67,71,74,77]},
+    ],
+  }
+};
 
-    <script>
-    // ============ Audio preview / trimmer (plain JS, Web Audio API) ============
-    let audioCtx = null;
-    let isPlaying = false;
-    let playStartCtxTime = 0;
-    let playStartSongTime = 0;
-    let scheduledOscillators = [];
-    let rafId = null;
-    let songDuration = 0;
-    let previewNotes = []; // [[sec, pitch, vel], ...]
-    window.currentSeekSec = 0;
-
-    function midiToFreq(p) { return 440 * Math.pow(2, (p - 69) / 12); }
-
-    function formatTime(sec) {
-        sec = Math.max(0, sec || 0);
-        const m = Math.floor(sec / 60);
-        const s = Math.floor(sec % 60);
-        return m + ':' + String(s).padStart(2, '0');
+function buildKeyInfo(instrumentKey){
+  const inst = INSTRUMENTS[instrumentKey];
+  const info = {};
+  for(const band of inst.snapBands){
+    for(const offStr of Object.keys(band.keys)){
+      const off = parseInt(offStr);
+      const key = band.keys[off];
+      info[key] = {label: `${band.names[off]}${band.oct}`, pitches:[band.root+off], isChord:false};
     }
-
-    function stopAll() {
-        scheduledOscillators.forEach(o => { try { o.stop(); } catch (e) {} });
-        scheduledOscillators = [];
-        if (rafId) cancelAnimationFrame(rafId);
-        isPlaying = false;
-        const btn = document.getElementById('play-btn');
-        if (btn) btn.innerText = '▶ Nghe thử';
+  }
+  if(inst.chordRow){
+    for(const c of inst.chordRow){
+      info[c.key] = {label:c.label, pitches:c.pitches.slice(), isChord:true};
     }
+  }
+  return info;
+}
 
-    function playFrom(startSec) {
-        if (!songDuration) return;
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        stopAll();
-        isPlaying = true;
-        document.getElementById('play-btn').innerText = '⏸ Dừng';
-        playStartCtxTime = audioCtx.currentTime;
-        playStartSongTime = startSec;
-        previewNotes.forEach(function (n) {
-            const t = n[0], pitch = n[1], vel = n[2];
-            if (t < startSec) return;
-            const when = playStartCtxTime + (t - startSec);
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.value = midiToFreq(pitch);
-            gain.gain.setValueAtTime(0.0001, when);
-            gain.gain.linearRampToValueAtTime((vel / 127) * 0.22, when + 0.01);
-            gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.35);
-            osc.connect(gain).connect(audioCtx.destination);
-            osc.start(when);
-            osc.stop(when + 0.4);
-            scheduledOscillators.push(osc);
-        });
-        updateSeekLoop();
+function clampPitch(p, lo, hi){ while(p<lo) p+=12; while(p>hi) p-=12; return p; }
+
+function bestShiftForScale(pitchCounts, scaleSet){
+  let bestShift=0, bestScore=-1;
+  for(let shift=-6; shift<6; shift++){
+    let score=0;
+    for(let pc=0; pc<12; pc++){
+      const mapped = ((pc+shift)%12+12)%12;
+      if(scaleSet.has(mapped)) score += pitchCounts[pc];
     }
-
-    function updateSeekLoop() {
-        if (!isPlaying) return;
-        const elapsed = playStartSongTime + (audioCtx.currentTime - playStartCtxTime);
-        if (elapsed >= songDuration) {
-            stopAll();
-            document.getElementById('seekbar').value = 0;
-            window.currentSeekSec = 0;
-            document.getElementById('time-label').innerText = formatTime(0) + ' / ' + formatTime(songDuration);
-            return;
-        }
-        document.getElementById('seekbar').value = elapsed;
-        document.getElementById('time-label').innerText = formatTime(elapsed) + ' / ' + formatTime(songDuration);
-        window.currentSeekSec = elapsed;
-        rafId = requestAnimationFrame(updateSeekLoop);
+    if(score>bestScore || (score===bestScore && Math.abs(shift)<Math.abs(bestShift))){
+      bestScore=score; bestShift=shift;
     }
+  }
+  const total = pitchCounts.reduce((a,b)=>a+b,0);
+  return {shift: bestShift, fit: total ? bestScore/total : 0};
+}
 
-    document.getElementById('play-btn').addEventListener('click', function () {
-        if (isPlaying) { stopAll(); }
-        else { playFrom(window.currentSeekSec || 0); }
+function snapAndMap(pitch, transpose, inst){
+  let p = clampPitch(pitch+transpose, inst.rangeLo, inst.rangeHi);
+  let band = inst.snapBands[0];
+  for(const b of inst.snapBands){ if(p>=b.root) band=b; }
+  const pcOffset = p - band.root;
+  let nearest = band.offsets[0], bestDist = 999;
+  for(const off of band.offsets){
+    const d = Math.min(Math.abs(pcOffset-off), 12-Math.abs(pcOffset-off));
+    if(d<bestDist){ bestDist=d; nearest=off; }
+  }
+  const key = band.keys[nearest];
+  const name = `${band.names[nearest]}${band.oct}`;
+  return {key, name, pitch: band.root+nearest};
+}
+
+// =====================================================================
+// EDITOR STATE
+// =====================================================================
+let idCounter = 1;
+function genId(){ return idCounter++; }
+
+const editorState = {
+  instrument: 'lyre',
+  events: [],          // [{id, startMs, keys:[...], names:[...]}]
+  subdivision: '1/4',
+  triplet: false,
+  bpm: 120,
+  zoom: 1,
+  totalSteps: 64,
+};
+
+const STEPS_PER_BEAT = {'1':0.25, '1/2':0.5, '1/4':1, '1/8':2, '1/16':4, '1/32':8};
+
+function getStepsPerBeat(){
+  let spb = STEPS_PER_BEAT[editorState.subdivision];
+  if(editorState.triplet) spb *= 1.5;
+  return spb;
+}
+function getStepMs(){
+  return (60000/editorState.bpm) / getStepsPerBeat();
+}
+function stepsPerMeasure(){
+  return Math.max(1, Math.round(4*getStepsPerBeat()));
+}
+
+// gridCells[row][col] -> DOM element
+let gridCells = [];
+let keyInfoCache = {};
+
+function refreshKeyInfo(){
+  keyInfoCache = buildKeyInfo(editorState.instrument);
+}
+
+function colWidthPx(){ return Math.round(22*editorState.zoom); }
+function rowHeightPx(){ return 20; }
+
+// ---- Grid rendering ----
+function renderGrid(){
+  refreshKeyInfo();
+  const ruler = document.getElementById('grid-ruler');
+  const keyLabels = document.getElementById('key-labels');
+  const gridCols = document.getElementById('grid-cols');
+  ruler.innerHTML = '';
+  keyLabels.innerHTML = '';
+  gridCols.innerHTML = '';
+  gridCells = [];
+
+  const cw = colWidthPx();
+  const spm = stepsPerMeasure();
+  const spb = getStepsPerBeat();
+
+  // spacer above ruler to align with key label column
+  const rulerSpacer = document.createElement('div');
+  rulerSpacer.style.width = '90px';
+  rulerSpacer.style.flexShrink = '0';
+  ruler.appendChild(rulerSpacer);
+
+  for(let c=0;c<editorState.totalSteps;c++){
+    const rc = document.createElement('div');
+    rc.className = 'ruler-cell';
+    rc.style.width = cw+'px';
+    const isMeasure = spm>0 && c % spm === 0;
+    const isBeat = spb>0 && Math.round(c % Math.round(spb)) === 0;
+    if(isMeasure){ rc.classList.add('measure'); rc.innerText = String(Math.floor(c/spm)+1); }
+    else if(isBeat){ rc.classList.add('beat'); }
+    ruler.appendChild(rc);
+  }
+
+  // key labels (21 rows, top->bottom = ROW_KEYS order)
+  keyLabels.style.width = '90px';
+  for(let r=0;r<ROW_KEYS.length;r++){
+    const key = ROW_KEYS[r];
+    const info = keyInfoCache[key] || {label:'?', isChord:false};
+    const cell = document.createElement('div');
+    cell.className = 'key-label-cell' + (info.isChord ? ' chordrow' : '');
+    cell.style.height = rowHeightPx()+'px';
+    cell.innerHTML = `<b>${key.toUpperCase()}</b><span>${info.label}</span>`;
+    keyLabels.appendChild(cell);
+  }
+
+  // grid columns/rows
+  gridCols.style.position = 'relative';
+  for(let r=0;r<ROW_KEYS.length;r++){
+    const rowEl = document.createElement('div');
+    rowEl.className = 'grid-row';
+    const rowCells = [];
+    const key = ROW_KEYS[r];
+    const info = keyInfoCache[key] || {isChord:false};
+    for(let c=0;c<editorState.totalSteps;c++){
+      const cell = document.createElement('div');
+      const isMeasure = spm>0 && c % spm === 0;
+      const isBeat = spb>0 && Math.round(c % Math.round(spb)) === 0;
+      cell.className = 'cell' + (isMeasure?' measure-line':(isBeat?' beat-line':'')) + (info.isChord?' chordrow-cell':'');
+      cell.style.width = cw+'px';
+      cell.style.height = rowHeightPx()+'px';
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+      cell.addEventListener('click', onCellClick);
+      rowEl.appendChild(cell);
+      rowCells.push(cell);
+    }
+    gridCols.appendChild(rowEl);
+    gridCells.push(rowCells);
+  }
+
+  syncCellsFromEvents();
+  renderLegend();
+}
+
+function colForStartMs(startMs){
+  return Math.round(startMs / getStepMs());
+}
+
+function syncCellsFromEvents(){
+  // clear all active
+  for(let r=0;r<gridCells.length;r++){
+    for(let c=0;c<gridCells[r].length;c++){
+      gridCells[r][c].classList.remove('active');
+    }
+  }
+  for(const ev of editorState.events){
+    const col = colForStartMs(ev.startMs);
+    if(col<0 || col>=editorState.totalSteps) continue;
+    for(const key of ev.keys){
+      const row = ROW_KEYS.indexOf(key);
+      if(row<0) continue;
+      gridCells[row][col].classList.add('active');
+    }
+  }
+}
+
+function showWarning(msg){
+  const el = document.getElementById('editor-warning');
+  el.innerText = msg;
+  clearTimeout(showWarning._t);
+  showWarning._t = setTimeout(()=>{ el.innerText=''; }, 2500);
+}
+
+function onCellClick(e){
+  const row = parseInt(e.currentTarget.dataset.row);
+  const col = parseInt(e.currentTarget.dataset.col);
+  const key = ROW_KEYS[row];
+  const info = keyInfoCache[key];
+  const stepMs = getStepMs();
+  const targetMs = col*stepMs;
+  const tolerance = stepMs/2;
+
+  let ev = editorState.events.find(e2 => Math.abs(e2.startMs - targetMs) < tolerance);
+
+  if(ev){
+    const idx = ev.keys.indexOf(key);
+    if(idx>=0){
+      ev.keys.splice(idx,1);
+      ev.names.splice(idx,1);
+      if(ev.keys.length===0){
+        editorState.events = editorState.events.filter(e2=>e2!==ev);
+      }
+      e.currentTarget.classList.remove('active');
+    } else {
+      if(ev.keys.length>=3){
+        showWarning('Tối đa 3 nốt cùng lúc trong 1 cột!');
+        return;
+      }
+      ev.keys.push(key);
+      ev.names.push(info.label);
+      e.currentTarget.classList.add('active');
+    }
+  } else {
+    editorState.events.push({id:genId(), startMs: targetMs, keys:[key], names:[info.label]});
+    e.currentTarget.classList.add('active');
+  }
+}
+
+function renderLegend(){
+  const rows = [
+    document.getElementById('legend-row-0'),
+    document.getElementById('legend-row-1'),
+    document.getElementById('legend-row-2'),
+  ];
+  rows.forEach(r=>r.innerHTML='');
+  for(let i=0;i<21;i++){
+    const key = ROW_KEYS[i];
+    const info = keyInfoCache[key];
+    const rowIdx = Math.floor(i/7);
+    const btn = document.createElement('div');
+    btn.className = 'legend-btn' + (info.isChord?' chord':'');
+    btn.innerHTML = `<div class="k">${key.toUpperCase()}</div><div>${info.label}</div>`;
+    btn.addEventListener('click', ()=> previewKey(key));
+    rows[rowIdx].appendChild(btn);
+  }
+}
+
+// ---- Audio preview (editor) ----
+let audioCtx = null;
+function ensureAudioCtx(){
+  if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  return audioCtx;
+}
+function midiToFreq(p){ return 440*Math.pow(2,(p-69)/12); }
+
+function previewKey(key){
+  const ctx = ensureAudioCtx();
+  const info = keyInfoCache[key];
+  if(!info) return;
+  const now = ctx.currentTime;
+  info.pitches.forEach(p=>{
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = midiToFreq(p);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.18/info.pitches.length + 0.03, now+0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now+0.5);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now+0.55);
+  });
+}
+
+let editorScheduled = [];
+let editorPlaying = false;
+let editorPlayheadRaf = null;
+function stopEditorPlayback(){
+  editorScheduled.forEach(o=>{ try{o.stop();}catch(e){} });
+  editorScheduled = [];
+  editorPlaying = false;
+  if(editorPlayheadRaf) cancelAnimationFrame(editorPlayheadRaf);
+  const ph = document.getElementById('editor-playhead');
+  if(ph) ph.remove();
+  document.getElementById('editor-play-btn').innerText = '▶ Nghe thử';
+}
+function playEditor(){
+  if(editorPlaying){ stopEditorPlayback(); return; }
+  if(editorState.events.length===0){ showWarning('Chưa có nốt nào để nghe thử.'); return; }
+  const ctx = ensureAudioCtx();
+  stopEditorPlayback();
+  editorPlaying = true;
+  document.getElementById('editor-play-btn').innerText = '⏸ Dừng';
+  const sorted = editorState.events.slice().sort((a,b)=>a.startMs-b.startMs);
+  const t0 = ctx.currentTime + 0.1;
+  const lastMs = sorted[sorted.length-1].startMs;
+  sorted.forEach(ev=>{
+    const when = t0 + ev.startMs/1000;
+    ev.keys.forEach(key=>{
+      const info = keyInfoCache[key];
+      if(!info) return;
+      info.pitches.forEach(p=>{
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = midiToFreq(p);
+        gain.gain.setValueAtTime(0.0001, when);
+        gain.gain.linearRampToValueAtTime(0.16/info.pitches.length + 0.02, when+0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, when+0.35);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(when);
+        osc.stop(when+0.4);
+        editorScheduled.push(osc);
+      });
     });
+  });
 
-    document.getElementById('seekbar').addEventListener('input', function (e) {
-        const v = parseFloat(e.target.value);
-        window.currentSeekSec = v;
-        document.getElementById('time-label').innerText = formatTime(v) + ' / ' + formatTime(songDuration);
-        if (isPlaying) { playFrom(v); }
+  // playhead line
+  const gridCols = document.getElementById('grid-cols');
+  const ph = document.createElement('div');
+  ph.className = 'playhead';
+  ph.id = 'editor-playhead';
+  gridCols.appendChild(ph);
+
+  const totalMs = lastMs + 500;
+  function tick(){
+    if(!editorPlaying) return;
+    const elapsedMs = (ctx.currentTime - t0)*1000;
+    if(elapsedMs > totalMs){ stopEditorPlayback(); return; }
+    const px = (elapsedMs/getStepMs())*colWidthPx();
+    ph.style.left = px+'px';
+    editorPlayheadRaf = requestAnimationFrame(tick);
+  }
+  tick();
+}
+
+// ---- MIDI import -> chord events ----
+function groupIntoChordEvents(rawNotes, maxPerCluster, toleranceMs){
+  const sorted = rawNotes.slice().sort((a,b)=>a[0]-b[0]);
+  const clusters = [];
+  for(const n of sorted){
+    const startMs = n[0];
+    const last = clusters[clusters.length-1];
+    if(last && Math.abs(startMs-last.startMs) <= toleranceMs){
+      last.notes.push(n);
+    } else {
+      clusters.push({startMs, notes:[n]});
+    }
+  }
+  clusters.forEach(c=>{
+    c.notes.sort((a,b)=>b[2]-a[2]);
+    c.notes = c.notes.slice(0, maxPerCluster);
+  });
+  return clusters;
+}
+
+function loadEditorFromMidi(rawNotes, pitchCounts, initialBpm, startSec, endSec){
+  const inst = INSTRUMENTS[editorState.instrument];
+  let filtered = rawNotes;
+  if(startSec!=null || endSec!=null){
+    filtered = rawNotes.filter(n=>{
+      const sSec = n[0]/1000.0;
+      return (startSec==null || sSec>=startSec) && (endSec==null || sSec<=endSec);
     });
+  }
+  if(filtered.length===0){
+    showWarning('Không có nốt nào trong đoạn đã chọn.');
+    return false;
+  }
+  const offsetMs = filtered[0][0];
+  // re-clip relative to trim start for a clean 0-based timeline
+  const rel = filtered.map(n=>{
+    const shiftedStart = Math.max(0, n[0] - (startSec!=null ? startSec*1000 : 0));
+    return [shiftedStart, n[1], n[2], n[3]];
+  });
 
-    document.getElementById('set-start-btn').addEventListener('click', function () {
-        document.getElementById('start-time').value = (window.currentSeekSec || 0).toFixed(2);
-    });
-    document.getElementById('set-end-btn').addEventListener('click', function () {
-        document.getElementById('end-time').value = (window.currentSeekSec || 0).toFixed(2);
-    });
+  const {shift} = bestShiftForScale(pitchCounts, inst.primaryScale);
+  const clusters = groupIntoChordEvents(rel, 3, 40);
+  const events = clusters.map(c=>{
+    const seen = new Set(); const keys=[]; const names=[];
+    for(const n of c.notes){
+      const m = snapAndMap(n[2], shift, inst);
+      if(!seen.has(m.key)){ seen.add(m.key); keys.push(m.key); names.push(m.name); }
+    }
+    return {id:genId(), startMs:c.startMs, keys, names};
+  });
 
-    // Called from Python once a MIDI file has been parsed
-    window.onMidiParsed = function (durationSec, notesJsonStr) {
-        stopAll();
-        songDuration = durationSec;
-        previewNotes = JSON.parse(notesJsonStr);
-        const seekbar = document.getElementById('seekbar');
-        seekbar.max = durationSec;
-        seekbar.value = 0;
-        seekbar.disabled = false;
-        window.currentSeekSec = 0;
-        document.getElementById('time-label').innerText = '0:00 / ' + formatTime(durationSec);
-        document.getElementById('play-btn').disabled = false;
-        document.getElementById('set-start-btn').disabled = false;
-        document.getElementById('set-end-btn').disabled = false;
-        document.getElementById('convert-btn').disabled = false;
-    };
-    </script>
+  editorState.events = events;
+  editorState.bpm = Math.round(initialBpm) || 120;
+  document.getElementById('editor-bpm').value = editorState.bpm;
 
-    <script type="py">
-import struct
-import json
-from js import document, Uint8Array, URL, Blob, window
+  const maxMs = events.length ? events[events.length-1].startMs : 0;
+  const spm = stepsPerMeasure();
+  editorState.totalSteps = Math.max(spm*4, Math.ceil(maxMs/getStepMs())+16);
+  return true;
+}
 
-NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-DRUM_CHANNEL = 9  # MIDI channel 10 (0-indexed 9) is reserved for percussion
+// ---- Export to .ahk ----
+function buildAhk(){
+  if(editorState.events.length===0) return null;
+  const sorted = editorState.events.slice().sort((a,b)=>a.startMs-b.startMs);
+  const lines = [];
+  for(let i=0;i<sorted.length;i++){
+    const ev = sorted[i];
+    let delay;
+    if(i+1<sorted.length) delay = Math.max(10, Math.round(sorted[i+1].startMs - ev.startMs));
+    else delay = 300;
+    const keyString = ev.keys.join('');
+    const nameString = ev.names.join('+');
+    lines.push(`        ["${keyString}", ${delay}],  ; ${nameString}`);
+  }
+  const songDataStr = lines.join('\n');
+  const instName = INSTRUMENTS[editorState.instrument].name;
 
-# ---------------------------------------------------------------------------
-# Instrument definitions.
-# IMPORTANT: standard MIDI convention C4 = note 60 (matches the mapping the
-# user specified: Z=C4 ... U=B6 for Lyre spans exactly 3 octaves = 36 semitones,
-# 60..95).
-# ---------------------------------------------------------------------------
-INSTRUMENTS = {
-    'lyre': {
-        'name': 'Piano / Lyre (C Major)',
-        'range_lo': 60, 'range_hi': 95,          # C4 .. B6
-        'bands': [
-            {'root': 60, 'offsets': [0,2,4,5,7,9,11],
-             'keys': {0:'z',2:'x',4:'c',5:'v',7:'b',9:'n',11:'m'},
-             'names': {0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, 'oct': 4},
-            {'root': 72, 'offsets': [0,2,4,5,7,9,11],
-             'keys': {0:'a',2:'s',4:'d',5:'f',7:'g',9:'h',11:'j'},
-             'names': {0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, 'oct': 5},
-            {'root': 84, 'offsets': [0,2,4,5,7,9,11],
-             'keys': {0:'q',2:'w',4:'e',5:'r',7:'t',9:'y',11:'u'},
-             'names': {0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, 'oct': 6},
-        ],
-        'primary_scale': {0,2,4,5,7,9,11},
-        'target_root_pc': 0,  # C major
-    },
-    'sumeru': {
-        'name': 'Đàn Sumeru (C Dorian)',
-        'range_lo': 60, 'range_hi': 94,          # C4 .. Bb6
-        'bands': [
-            {'root': 60, 'offsets': [0,2,3,5,7,9,10],
-             'keys': {0:'z',2:'x',3:'c',5:'v',7:'b',9:'n',10:'m'},
-             'names': {0:'C',2:'D',3:'Eb',5:'F',7:'G',9:'A',10:'Bb'}, 'oct': 4},
-            {'root': 72, 'offsets': [0,2,3,5,7,9,10],
-             'keys': {0:'a',2:'s',3:'d',5:'f',7:'g',9:'h',10:'j'},
-             'names': {0:'C',2:'D',3:'Eb',5:'F',7:'G',9:'A',10:'Bb'}, 'oct': 5},
-            {'root': 84, 'offsets': [0,1,3,5,7,8,10],
-             'keys': {0:'q',1:'w',3:'e',5:'r',7:'t',8:'y',10:'u'},
-             'names': {0:'C',1:'Db',3:'Eb',5:'F',7:'G',8:'Ab',10:'Bb'}, 'oct': 6},
-        ],
-        'primary_scale': {0,2,3,5,7,9,10},
-        'target_root_pc': 0,  # C dorian
-    },
-    'guitar': {
-        'name': 'Guitar Skirk',
-        'range_lo': 60, 'range_hi': 83,          # C4 .. B5 (melody only, no chord row)
-        'bands': [
-            {'root': 60, 'offsets': [0,2,4,5,7,9,11],
-             'keys': {0:'z',2:'x',4:'c',5:'v',7:'b',9:'n',11:'m'},
-             'names': {0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, 'oct': 4},
-            {'root': 72, 'offsets': [0,2,4,5,7,9,11],
-             'keys': {0:'a',2:'s',4:'d',5:'f',7:'g',9:'h',11:'j'},
-             'names': {0:'C',2:'D',4:'E',5:'F',7:'G',9:'A',11:'B'}, 'oct': 5},
-        ],
-        'primary_scale': {0,2,4,5,7,9,11},
-        'target_root_pc': 0,  # C major
+  return `; ===================================================
+; Nhac cu: ${instName}
+; Tempo: ${editorState.bpm} BPM
+; So su kien: ${sorted.length}
+; Tao boi Genshin MIDI Editor
+; ===================================================
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+
+if !A_IsAdmin {
+    Run('*RunAs "' A_ScriptFullPath '"')
+    ExitApp()
+}
+
+global playing := false
+
+F1:: {
+    global playing
+    if (playing)
+        return
+    playing := true
+    PlaySong()
+    if playing
+        playing := false
+}
+
+F2:: {
+    global playing
+    playing := false
+}
+
+PlaySong() {
+    global playing
+    SetKeyDelay(-1, 50)
+
+    songData := [
+${songDataStr}
+    ]
+
+    Sleep(100)
+    for note in songData {
+        if !playing
+            break
+        SendEvent(FormatKeys(note[1]))
+        Sleep(note[2])
     }
 }
 
-state = {}  # cache of parsed data between file-select and convert-click
+FormatKeys(keyString) {
+    if StrLen(keyString) == 1
+        return "{" keyString "}"
+    downs := "", ups := ""
+    loop parse, keyString {
+        downs .= "{" A_LoopField " down}"
+        ups .= "{" A_LoopField " up}"
+    }
+    return downs ups
+}`;
+}
 
+function downloadText(filename, text){
+  const blob = new Blob([text], {type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
-# ---------------------------------------------------------------------------
-# Manual MIDI parsing (no external library)
-# ---------------------------------------------------------------------------
+// =====================================================================
+// UI WIRING
+// =====================================================================
+document.getElementById('editor-inst-select').addEventListener('change', (e)=>{
+  editorState.instrument = e.target.value;
+  renderGrid();
+});
+document.getElementById('editor-bpm').addEventListener('change', (e)=>{
+  let v = parseInt(e.target.value)||120;
+  v = Math.max(20, Math.min(400, v));
+  editorState.bpm = v;
+  e.target.value = v;
+  renderGrid();
+});
+document.getElementById('editor-subdivision').addEventListener('change', (e)=>{
+  editorState.subdivision = e.target.value;
+  renderGrid();
+});
+document.getElementById('triplet-toggle-btn').addEventListener('click', (e)=>{
+  editorState.triplet = !editorState.triplet;
+  e.target.classList.toggle('active', editorState.triplet);
+  e.target.innerText = 'Triplet: ' + (editorState.triplet ? 'Bật' : 'Tắt');
+  renderGrid();
+});
+document.getElementById('zoom-in-btn').addEventListener('click', ()=>{
+  editorState.zoom = Math.min(3, editorState.zoom+0.25);
+  renderGrid();
+});
+document.getElementById('zoom-out-btn').addEventListener('click', ()=>{
+  editorState.zoom = Math.max(0.4, editorState.zoom-0.25);
+  renderGrid();
+});
+document.getElementById('add-measure-btn').addEventListener('click', ()=>{
+  editorState.totalSteps += stepsPerMeasure();
+  renderGrid();
+});
+document.getElementById('remove-measure-btn').addEventListener('click', ()=>{
+  const spm = stepsPerMeasure();
+  const newTotal = editorState.totalSteps - spm;
+  const hasNotesBeyond = editorState.events.some(ev => colForStartMs(ev.startMs) >= newTotal);
+  if(hasNotesBeyond){
+    showWarning('Ô nhịp cuối đang có nốt — xóa nốt trước khi bớt ô nhịp.');
+    return;
+  }
+  if(newTotal < spm){ showWarning('Không thể xóa thêm — cần ít nhất 1 ô nhịp.'); return; }
+  editorState.totalSteps = newTotal;
+  renderGrid();
+});
+document.getElementById('clear-all-btn').addEventListener('click', ()=>{
+  if(editorState.events.length===0) return;
+  if(confirm('Xóa toàn bộ nốt đã soạn?')){
+    editorState.events = [];
+    syncCellsFromEvents();
+  }
+});
+document.getElementById('editor-play-btn').addEventListener('click', playEditor);
+document.getElementById('export-btn').addEventListener('click', ()=>{
+  const ahk = buildAhk();
+  const statusEl = document.getElementById('editor-status');
+  if(!ahk){
+    statusEl.style.color = '#e0553f';
+    statusEl.innerText = 'Chưa có nốt nào để xuất!';
+    return;
+  }
+  downloadText(`genshin_song_${editorState.instrument}.ahk`, ahk);
+  statusEl.style.color = '#3fae6a';
+  statusEl.innerText = `Đã tạo ${editorState.events.length} sự kiện nốt, tải file .ahk thành công!`;
+});
+
+document.getElementById('open-editor-blank-btn').addEventListener('click', ()=>{
+  editorState.instrument = document.getElementById('inst-select').value;
+  editorState.events = [];
+  editorState.bpm = 120;
+  editorState.subdivision = '1/4';
+  editorState.triplet = false;
+  editorState.zoom = 1;
+  editorState.totalSteps = 64;
+  document.getElementById('editor-inst-select').value = editorState.instrument;
+  document.getElementById('editor-bpm').value = 120;
+  document.getElementById('editor-subdivision').value = '1/4';
+  document.getElementById('editor-section').style.display = 'block';
+  renderGrid();
+  document.getElementById('editor-section').scrollIntoView({behavior:'smooth'});
+});
+
+document.getElementById('open-editor-import-btn').addEventListener('click', ()=>{
+  if(!window.midiRawNotes){
+    showWarning('Chưa có dữ liệu MIDI.');
+    return;
+  }
+  editorState.instrument = document.getElementById('inst-select').value;
+  editorState.subdivision = '1/4';
+  editorState.triplet = false;
+  editorState.zoom = 1;
+  document.getElementById('editor-inst-select').value = editorState.instrument;
+  document.getElementById('editor-subdivision').value = '1/4';
+
+  const startVal = document.getElementById('start-time').value;
+  const endVal = document.getElementById('end-time').value;
+  const startSec = startVal ? parseFloat(startVal) : null;
+  const endSec = endVal ? parseFloat(endVal) : null;
+
+  const ok = loadEditorFromMidi(window.midiRawNotes, window.midiPitchCounts, window.midiInitialBpm, startSec, endSec);
+  document.getElementById('editor-section').style.display = 'block';
+  renderGrid();
+  if(ok) document.getElementById('editor-section').scrollIntoView({behavior:'smooth'});
+});
+
+// =====================================================================
+// Original preview/trim player (Bước 1) — reused from previous version
+// =====================================================================
+let isPlaying = false;
+let playStartCtxTime = 0;
+let playStartSongTime = 0;
+let scheduledOscillators = [];
+let rafId = null;
+let songDuration = 0;
+let previewNotes = [];
+window.currentSeekSec = 0;
+
+function formatTime(sec){
+  sec = Math.max(0, sec||0);
+  const m = Math.floor(sec/60);
+  const s = Math.floor(sec%60);
+  return m+':'+String(s).padStart(2,'0');
+}
+function stopAll(){
+  scheduledOscillators.forEach(o=>{ try{o.stop();}catch(e){} });
+  scheduledOscillators = [];
+  if(rafId) cancelAnimationFrame(rafId);
+  isPlaying = false;
+  const btn = document.getElementById('play-btn');
+  if(btn) btn.innerText = '▶ Nghe thử';
+}
+function playFrom(startSec){
+  if(!songDuration) return;
+  const ctx = ensureAudioCtx();
+  stopAll();
+  isPlaying = true;
+  document.getElementById('play-btn').innerText = '⏸ Dừng';
+  playStartCtxTime = ctx.currentTime;
+  playStartSongTime = startSec;
+  previewNotes.forEach(n=>{
+    const t=n[0], pitch=n[1], vel=n[2];
+    if(t<startSec) return;
+    const when = playStartCtxTime + (t-startSec);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type='triangle';
+    osc.frequency.value = midiToFreq(pitch);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.linearRampToValueAtTime((vel/127)*0.22, when+0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when+0.35);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(when);
+    osc.stop(when+0.4);
+    scheduledOscillators.push(osc);
+  });
+  updateSeekLoop();
+}
+function updateSeekLoop(){
+  if(!isPlaying) return;
+  const ctx = audioCtx;
+  const elapsed = playStartSongTime + (ctx.currentTime - playStartCtxTime);
+  if(elapsed>=songDuration){
+    stopAll();
+    document.getElementById('seekbar').value=0;
+    window.currentSeekSec=0;
+    document.getElementById('time-label').innerText = formatTime(0)+' / '+formatTime(songDuration);
+    return;
+  }
+  document.getElementById('seekbar').value = elapsed;
+  document.getElementById('time-label').innerText = formatTime(elapsed)+' / '+formatTime(songDuration);
+  window.currentSeekSec = elapsed;
+  rafId = requestAnimationFrame(updateSeekLoop);
+}
+document.getElementById('play-btn').addEventListener('click', ()=>{
+  if(isPlaying) stopAll(); else playFrom(window.currentSeekSec||0);
+});
+document.getElementById('seekbar').addEventListener('input', (e)=>{
+  const v = parseFloat(e.target.value);
+  window.currentSeekSec = v;
+  document.getElementById('time-label').innerText = formatTime(v)+' / '+formatTime(songDuration);
+  if(isPlaying) playFrom(v);
+});
+document.getElementById('set-start-btn').addEventListener('click', ()=>{
+  document.getElementById('start-time').value = (window.currentSeekSec||0).toFixed(2);
+});
+document.getElementById('set-end-btn').addEventListener('click', ()=>{
+  document.getElementById('end-time').value = (window.currentSeekSec||0).toFixed(2);
+});
+
+// called from Python after MIDI parse
+window.onMidiParsed = function(durationSec, previewNotesJsonStr, rawNotesJsonStr, pitchCountsJsonStr, initialBpm){
+  stopAll();
+  songDuration = durationSec;
+  previewNotes = JSON.parse(previewNotesJsonStr);
+  window.midiRawNotes = JSON.parse(rawNotesJsonStr);
+  window.midiPitchCounts = JSON.parse(pitchCountsJsonStr);
+  window.midiInitialBpm = initialBpm;
+
+  const seekbar = document.getElementById('seekbar');
+  seekbar.max = durationSec;
+  seekbar.value = 0;
+  seekbar.disabled = false;
+  window.currentSeekSec = 0;
+  document.getElementById('time-label').innerText = '0:00 / '+formatTime(durationSec);
+  document.getElementById('play-btn').disabled = false;
+  document.getElementById('set-start-btn').disabled = false;
+  document.getElementById('set-end-btn').disabled = false;
+  document.getElementById('open-editor-import-btn').disabled = false;
+};
+</script>
+
+<script type="py">
+import struct
+import json
+from js import document, Uint8Array, window
+
+DRUM_CHANNEL = 9
+
 def read_var_len(data, pos):
     value = 0
     while True:
@@ -294,8 +974,8 @@ def parse_midi_bytes(data):
     fmt, ntrks, division = struct.unpack('>HHH', data[8:8 + header_len])
     pos = 8 + header_len
 
-    tempos = []          # (tick, us_per_beat)
-    raw_notes = []        # (start_tick, end_tick, pitch, velocity, channel)
+    tempos = []
+    raw_notes = []
 
     for _ in range(ntrks):
         if data[pos:pos + 4] != b'MTrk':
@@ -306,7 +986,7 @@ def parse_midi_bytes(data):
         tpos = t_start
         abs_tick = 0
         running_status = None
-        active = {}  # (channel, pitch) -> list[start_tick]  (stack, FIFO)
+        active = {}
 
         while tpos < t_end:
             delta, tpos = read_var_len(data, tpos)
@@ -351,8 +1031,7 @@ def parse_midi_bytes(data):
                             if channel != DRUM_CHANNEL:
                                 raw_notes.append((st, abs_tick, data1, vel, channel))
                 elif hi in (0xC0, 0xD0):
-                    pass  # program change / channel pressure, 1 data byte already consumed
-                # else: nothing more to consume
+                    pass
 
         pos = t_end
 
@@ -376,84 +1055,11 @@ def build_tick_to_ms(tempos, division):
     return tick_to_ms
 
 
-def skyline_melody(notes):
-    """True skyline extraction: melody = highest pitch actively sounding
-    at each moment. notes: list of (start_tick, end_tick, pitch, vel, ch)."""
-    events = []
-    for (st, en, pitch, vel, ch) in notes:
-        if en <= st:
-            continue
-        events.append((st, 1, pitch))   # note on  (process after offs at same tick)
-        events.append((en, 0, pitch))   # note off (process before ons at same tick)
-    events.sort(key=lambda x: (x[0], x[1]))
-
-    from collections import Counter
-    active = Counter()
-    segments = []
-    cur_pitch, cur_start = None, None
-
-    for tick, typ, pitch in events:
-        prev_top = max(active.keys(), default=None)
-        if typ == 1:
-            active[pitch] += 1
-        else:
-            active[pitch] -= 1
-            if active[pitch] <= 0:
-                del active[pitch]
-        new_top = max(active.keys(), default=None)
-        if new_top != prev_top:
-            if cur_pitch is not None and tick > cur_start:
-                segments.append((cur_start, tick, cur_pitch))
-            cur_pitch, cur_start = new_top, tick
-
-    return segments  # (start_tick, end_tick, pitch)
-
-
-# ---------------------------------------------------------------------------
-# Key / transpose analysis: search every shift directly against the
-# instrument's OWN target scale, rather than an intermediate "detected key"
-# label. This is what we actually care about (how many notes need snapping).
-# ---------------------------------------------------------------------------
-def best_shift_for_scale(pitch_counts, scale_set):
-    best_shift, best_score = 0, -1
-    for shift in range(-6, 6):
-        score = sum(pitch_counts[pc] for pc in range(12) if (pc + shift) % 12 in scale_set)
-        if score > best_score or (score == best_score and abs(shift) < abs(best_shift)):
-            best_score, best_shift = score, shift
-    total = sum(pitch_counts)
-    return best_shift, (best_score / total if total else 0)
-
-
-def clamp_pitch(p, lo, hi):
-    while p < lo:
-        p += 12
-    while p > hi:
-        p -= 12
-    return p
-
-
-def snap_and_map(pitch, transpose, inst):
-    p = clamp_pitch(pitch + transpose, inst['range_lo'], inst['range_hi'])
-    # pick band whose root is the greatest root <= p
-    band = inst['bands'][0]
-    for b in inst['bands']:
-        if p >= b['root']:
-            band = b
-    pc_offset = p - band['root']
-    nearest = min(band['offsets'], key=lambda s: min(abs(pc_offset - s), 12 - abs(pc_offset - s)))
-    key = band['keys'][nearest]
-    name = f"{band['names'][nearest]}{band['oct']}"
-    return key, name
-
-
-# ---------------------------------------------------------------------------
-# UI wiring
-# ---------------------------------------------------------------------------
 async def on_file_selected(event):
     status_div = document.getElementById("status")
-    status_div.style.color = "black"
+    status_div.style.color = "white"
     status_div.innerText = "Đang đọc & phân tích MIDI..."
-    document.getElementById("convert-btn").disabled = True
+    document.getElementById("open-editor-import-btn").disabled = True
     document.getElementById("recommend-panel").style.display = "none"
 
     file_input = document.getElementById("midi-input")
@@ -466,53 +1072,50 @@ async def on_file_selected(event):
     try:
         parsed = parse_midi_bytes(data)
         tick_to_ms = build_tick_to_ms(parsed['tempos'], parsed['division'])
-        notes = parsed['notes']  # (start_tick, end_tick, pitch, vel, channel), no drums
+        notes = parsed['notes']
 
         if not notes:
-            status_div.style.color = "red"
+            status_div.style.color = "#e0553f"
             status_div.innerText = "Không tìm thấy nốt nhạc nào (không tính kênh trống)!"
             return
 
-        # melody (skyline)
-        melody_ticks = skyline_melody(notes)
-        melody_ms = [(tick_to_ms(st), tick_to_ms(en), pitch) for (st, en, pitch) in melody_ticks]
-
-        # pitch-class distribution over ALL non-drum notes
         pitch_counts = [0] * 12
         for (st, en, pitch, vel, ch) in notes:
             pitch_counts[pitch % 12] += 1
 
         duration_sec = max(tick_to_ms(en) for (_, en, _, _, _) in notes) / 1000.0
 
-        # preview notes (all non-drum notes, for a fuller-sounding playback)
         preview = [[round(tick_to_ms(st) / 1000.0, 3), pitch, vel] for (st, en, pitch, vel, ch) in notes]
         preview.sort(key=lambda x: x[0])
 
-        state['melody_ms'] = melody_ms
-        state['pitch_counts'] = pitch_counts
-        state['duration_sec'] = duration_sec
+        raw_for_editor = [[round(tick_to_ms(st), 2), round(tick_to_ms(en), 2), pitch, vel]
+                           for (st, en, pitch, vel, ch) in notes]
+        raw_for_editor.sort(key=lambda x: x[0])
 
-        window.onMidiParsed(duration_sec, json.dumps(preview))
+        first_tempo_us = parsed['tempos'][0][1] if parsed['tempos'] else 500000
+        initial_bpm = 60000000.0 / first_tempo_us
 
-        # ---- recommendation panel ----
+        window.onMidiParsed(duration_sec, json.dumps(preview), json.dumps(raw_for_editor),
+                             json.dumps(pitch_counts), initial_bpm)
+
+        # ---- recommendation panel (reuses same scale-fit heuristic) ----
+        INSTR_SCALES = {
+            'lyre': ({0,2,4,5,7,9,11}, 'Piano / Lyre (C Major)'),
+            'sumeru': ({0,2,3,5,7,9,10}, 'Đàn Sumeru (C Dorian)'),
+            'guitar': ({0,2,4,5,7,9,11}, 'Guitar Skirk (C Major)'),
+        }
         results = []
-        melody_pitches = [p for (_, _, p) in melody_ms]
-        lo_p, hi_p = (min(melody_pitches), max(melody_pitches)) if melody_pitches else (60, 60)
+        for key, (scale, name) in INSTR_SCALES.items():
+            best_score, best_shift = -1, 0
+            total = sum(pitch_counts)
+            for shift in range(-6, 6):
+                score = sum(pitch_counts[pc] for pc in range(12) if (pc + shift) % 12 in scale)
+                if score > best_score or (score == best_score and abs(shift) < abs(best_shift)):
+                    best_score, best_shift = score, shift
+            fit = (best_score / total * 100) if total else 0
+            results.append({'key': key, 'name': name, 'fit': fit, 'shift': best_shift})
 
-        for key, inst in INSTRUMENTS.items():
-            shift, fit = best_shift_for_scale(pitch_counts, inst['primary_scale'])
-            # % of melody notes that fall outside the instrument's playable
-            # register in their ORIGINAL octave (i.e. will need an octave fold)
-            span = inst['range_hi'] - inst['range_lo']
-            out_of_range = sum(1 for p in melody_pitches if p + shift < inst['range_lo'] or p + shift > inst['range_hi'])
-            fold_pct = (out_of_range / len(melody_pitches) * 100) if melody_pitches else 0
-            results.append({
-                'key': key, 'name': inst['name'], 'fit': fit * 100,
-                'shift': shift, 'fold_pct': fold_pct
-            })
-
-        # ranking: prioritize scale fit, then penalize heavy octave-folding
-        results.sort(key=lambda r: (r['fit'] - r['fold_pct'] * 0.5), reverse=True)
+        results.sort(key=lambda r: r['fit'], reverse=True)
         best_key = results[0]['key']
 
         html = ""
@@ -524,7 +1127,7 @@ async def on_file_selected(event):
                 <div class="rec-title"><span>{r['name']}</span>{badge}</div>
                 <div class="rec-detail">
                     Fit tự nhiên với scale: {r['fit']:.1f}% nốt khớp sẵn (không cần snap)<br>
-                    Dịch giọng tối ưu: {r['shift']:+d} bán âm &nbsp;|&nbsp; Nốt cần gập octave: {r['fold_pct']:.1f}%
+                    Dịch giọng tối ưu: {r['shift']:+d} bán âm
                 </div>
                 <div class="bar-bg"><div class="bar-fill" style="width:{r['fit']:.0f}%"></div></div>
             </div>
@@ -533,148 +1136,16 @@ async def on_file_selected(event):
         document.getElementById("recommend-panel").style.display = "block"
         document.getElementById("inst-select").value = best_key
 
-        status_div.style.color = "green"
-        status_div.innerText = f"Đã phân tích xong: {len(melody_ms)} nốt melody, thời lượng {duration_sec:.1f}s. Nghe thử hoặc bấm Chuyển đổi."
+        status_div.style.color = "#3fae6a"
+        status_div.innerText = f"Đã phân tích xong: {len(notes)} nốt, thời lượng {duration_sec:.1f}s, ~{initial_bpm:.0f} BPM. Nghe thử hoặc mở Editor."
 
     except Exception as e:
-        status_div.style.color = "red"
+        status_div.style.color = "#e0553f"
         status_div.innerText = f"Lỗi đọc file: {str(e)}"
-
-
-def process_and_download(event):
-    status_div = document.getElementById("status")
-
-    if 'melody_ms' not in state:
-        status_div.style.color = "red"
-        status_div.innerText = "Vui lòng chọn file MIDI trước!"
-        return
-
-    inst_type = document.getElementById("inst-select").value
-    inst = INSTRUMENTS[inst_type]
-    melody_ms = state['melody_ms']
-    pitch_counts = state['pitch_counts']
-
-    start_val = document.getElementById("start-time").value
-    end_val = document.getElementById("end-time").value
-    start_sec = float(start_val) if start_val else None
-    end_sec = float(end_val) if end_val else None
-
-    segs = melody_ms
-    if start_sec is not None or end_sec is not None:
-        segs = [s for s in segs
-                if (start_sec is None or s[0] / 1000.0 >= start_sec)
-                and (end_sec is None or s[0] / 1000.0 <= end_sec)]
-
-    if not segs:
-        status_div.style.color = "red"
-        status_div.innerText = "Không có nốt nào trong đoạn thời gian đã chọn!"
-        return
-
-    transpose, fit = best_shift_for_scale(pitch_counts, inst['primary_scale'])
-
-    mapped = []  # [start_ms, key, name]
-    for (st_ms, en_ms, pitch) in segs:
-        key, name = snap_and_map(pitch, transpose, inst)
-        mapped.append([st_ms, key, name])
-
-    # filter consecutive duplicate notes fired < 80ms apart
-    deduped = []
-    for m in mapped:
-        if deduped and deduped[-1][1] == m[1] and (m[0] - deduped[-1][0]) < 80:
-            continue
-        deduped.append(m)
-
-    # build songData: delay = time to NEXT note onset (handles rests naturally)
-    final_song_data = []
-    for i, (st_ms, key, name) in enumerate(deduped):
-        if i + 1 < len(deduped):
-            delay = max(int(round(deduped[i + 1][0] - st_ms)), 10)
-        else:
-            delay = 300  # tail note default
-        final_song_data.append((key, delay, name))
-
-    songdata_lines = [f'        ["{k}", {d}],  ; {n}' for (k, d, n) in final_song_data]
-    song_data_str = "\n".join(songdata_lines)
-
-    key_label = f"C {'Dorian' if inst_type == 'sumeru' else 'Major'} (gốc bài, {fit*100:.1f}% khớp tự nhiên)"
-
-    ahk_code = f"""; ===================================================
-; Nhac cu: {inst['name']}
-; Doan chuyen doi: {start_sec if start_sec is not None else 0:.1f}s - {end_sec if end_sec is not None else state['duration_sec']:.1f}s
-; Key muc tieu: {key_label}
-; He so Transpose: {transpose:+d} ban am
-; So not: {len(final_song_data)}
-; ===================================================
-#Requires AutoHotkey v2.0
-#SingleInstance Force
-
-if !A_IsAdmin {{
-    Run('*RunAs "' A_ScriptFullPath '"')
-    ExitApp()
-}}
-
-global playing := false
-
-F1:: {{
-    global playing
-    if (playing)
-        return
-    playing := true
-    PlaySong()
-    if playing
-        playing := false
-}}
-
-F2:: {{
-    global playing
-    playing := false
-}}
-
-PlaySong() {{
-    global playing
-    SetKeyDelay(-1, 50)
-
-    songData := [
-{song_data_str}
-    ]
-
-    Sleep(100)
-    for note in songData {{
-        if !playing
-            break
-        SendEvent(FormatKeys(note[1]))
-        Sleep(note[2])
-    }}
-}}
-
-FormatKeys(keyString) {{
-    if StrLen(keyString) == 1
-        return "{{" keyString "}}"
-    downs := "", ups := ""
-    loop parse, keyString {{
-        downs .= "{{" A_LoopField " down}}"
-        ups .= "{{" A_LoopField " up}}"
-    }}
-    return downs ups
-}}"""
-
-    file_input = document.getElementById("midi-input")
-    base_name = file_input.files.item(0).name.rsplit('.', 1)[0]
-
-    blob = Blob.new([ahk_code], {"type": "text/plain"})
-    url = URL.createObjectURL(blob)
-    a = document.createElement("a")
-    a.href = url
-    a.download = f"{base_name}_{inst_type}.ahk"
-    a.click()
-
-    status_div.style.color = "green"
-    status_div.innerText = f"Đã tạo {len(final_song_data)} nốt, tải file thành công!"
 
 
 from pyodide.ffi import create_proxy
 document.getElementById("midi-input").addEventListener("change", create_proxy(on_file_selected))
-document.getElementById("convert-btn").addEventListener("click", create_proxy(process_and_download))
-    </script>
+</script>
 </body>
 </html>
