@@ -1023,6 +1023,7 @@ def parse_midi_bytes(data):
                 channel = status & 0x0F
                 if status_byte < 0x80:
                     data1 = status_byte
+                    tpos += 1
                 else:
                     data1 = data[tpos]; tpos += 1
 
